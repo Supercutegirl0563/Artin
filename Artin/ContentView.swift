@@ -3,9 +3,11 @@ import Playgrounds
 
 struct ContentView: View {
     var body: some View {
-        DrawingCanvas()
-            .background(.white)
-            .ignoresSafeArea()
+        TabView {
+            Tab("Home", systemImage: "house") {
+                HomePage()
+            }
+        }
     }
 }
 
