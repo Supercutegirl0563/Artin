@@ -45,8 +45,11 @@ struct DynamicIslandTest: View {
     @State private var drawingStrokes: [DrawingStroke] = []
     @State private var activeDrawingStroke: DrawingStroke?
     @State private var drawingStartHapticTick = 0
+    @State private var drawingHoldHapticTask: Task<Void, Never>?
+    @State private var didPlayDrawingHapticForCurrentHold = false
     @State private var toolboxTapCount = 0
     @State private var lastToolboxTapDate: Date?
+    @State private var pendingCustomColorTap: Task<Void, Never>?
     
     var body: some View {
         
@@ -366,9 +369,6 @@ struct DynamicIslandTest: View {
             .simultaneousGesture(
                 TapGesture().onEnded {
                     registerToolboxTap()
-                    if isExpanded, selectedControlRow == 3, isCustomColorSelected {
-                        isShowingAppleColorPicker = true
-                    }
                 }
             )
             .onChange(of: newPaletteColor) { _, newColor in
@@ -496,15 +496,50 @@ struct DynamicIslandTest: View {
            now.timeIntervalSince(lastToolboxTapDate) <= 0.5 {
             toolboxTapCount += 1
         } else {
+            pendingCustomColorTap?.cancel()
+            pendingCustomColorTap = nil
             toolboxTapCount = 1
         }
         lastToolboxTapDate = now
 
-        guard toolboxTapCount == 3 else { return }
-        toolboxTapCount = 0
-        lastToolboxTapDate = nil
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
-            isExpanded.toggle()
+        if toolboxTapCount >= 3 {
+            pendingCustomColorTap?.cancel()
+            pendingCustomColorTap = nil
+            toolboxTapCount = 0
+            lastToolboxTapDate = nil
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+                isExpanded.toggle()
+            }
+            return
+        }
+
+        guard toolboxTapCount == 1,
+              isExpanded,
+              selectedControlRow == 3,
+              isCustomColorSelected else {
+            pendingCustomColorTap?.cancel()
+            pendingCustomColorTap = nil
+            return
+        }
+
+        pendingCustomColorTap?.cancel()
+        pendingCustomColorTap = Task { @MainActor in
+            do {
+                try await Task.sleep(nanoseconds: 500_000_000)
+            } catch {
+                return
+            }
+
+            guard !Task.isCancelled,
+                  toolboxTapCount == 1,
+                  isExpanded,
+                  selectedControlRow == 3,
+                  isCustomColorSelected else { return }
+
+            toolboxTapCount = 0
+            lastToolboxTapDate = nil
+            isShowingAppleColorPicker = true
+            pendingCustomColorTap = nil
         }
     }
 
@@ -514,7 +549,11 @@ struct DynamicIslandTest: View {
             .onChanged { value in
                 guard !isExpanded else { return }
                 if case .first(true) = value {
-                    drawingStartHapticTick += 1
+                    scheduleDrawingStartHaptic()
+                    return
+                }
+                if case .first(false) = value {
+                    cancelDrawingStartHaptic()
                     return
                 }
                 guard case .second(true, let drag?) = value else { return }
@@ -535,6 +574,7 @@ struct DynamicIslandTest: View {
                 }
             }
             .onEnded { value in
+                cancelDrawingStartHaptic()
                 defer { activeDrawingStroke = nil }
                 guard !isExpanded, case .second(true, let drag?) = value else { return }
 
@@ -549,6 +589,27 @@ struct DynamicIslandTest: View {
                 }
                 drawingStrokes.append(stroke)
             }
+    }
+
+    private func scheduleDrawingStartHaptic() {
+        guard drawingHoldHapticTask == nil, !didPlayDrawingHapticForCurrentHold else { return }
+        drawingHoldHapticTask = Task { @MainActor in
+            do {
+                try await Task.sleep(nanoseconds: 400_000_000)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, !isExpanded else { return }
+            drawingStartHapticTick += 1
+            didPlayDrawingHapticForCurrentHold = true
+            drawingHoldHapticTask = nil
+        }
+    }
+
+    private func cancelDrawingStartHaptic() {
+        drawingHoldHapticTask?.cancel()
+        drawingHoldHapticTask = nil
+        didPlayDrawingHapticForCurrentHold = false
     }
 
     private func render(_ stroke: DrawingStroke, in context: inout GraphicsContext) {
