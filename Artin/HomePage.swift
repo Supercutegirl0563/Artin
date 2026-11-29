@@ -2,10 +2,10 @@ import SwiftUI
 
 struct HomePage: View {
     private let activities = [
-        Activity(title: "Quick sketch", subtitle: "Start with a blank page", symbol: "pencil.tip.crop.circle", tint: Color(red: 0.96, green: 0.72, blue: 0.36)),
-        Activity(title: "Color study", subtitle: "Explore a new palette", symbol: "paintpalette.fill", tint: Color(red: 0.49, green: 0.69, blue: 0.88)),
-        Activity(title: "Shape practice", subtitle: "Play with simple forms", symbol: "square.on.circle.fill", tint: Color(red: 0.73, green: 0.61, blue: 0.83)),
-        Activity(title: "Daily prompt", subtitle: "Find a little inspiration", symbol: "sparkles", tint: Color(red: 0.91, green: 0.55, blue: 0.57))
+        Activity(title: "Draw from a photo", subtitle: "See how closely you can match it", symbol: "photo.on.rectangle.angled", tint: Color(red: 0.49, green: 0.69, blue: 0.88)),
+        Activity(title: "Postcard studio", subtitle: "Make a little note to send", symbol: "envelope.open.fill", tint: Color(red: 0.91, green: 0.55, blue: 0.57)),
+        Activity(title: "Sketch something new", subtitle: "Begin with a blank page", symbol: "pencil.tip.crop.circle", tint: Color(red: 0.96, green: 0.72, blue: 0.36)),
+        Activity(title: "Drawing journal", subtitle: "Keep your sketches together", symbol: "book.closed.fill", tint: Color(red: 0.57, green: 0.72, blue: 0.55))
     ]
 
     private let columns = [
@@ -19,45 +19,184 @@ struct HomePage: View {
                 .ignoresSafeArea()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 30) {
+                VStack(alignment: .leading, spacing: 28) {
                     greeting
-
-                    VStack(alignment: .leading, spacing: 16) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Suggested activities")
-                                .font(.title2.bold())
-                                .foregroundStyle(Color.primary)
-
-                            Text("A few ideas to get you creating")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        LazyVGrid(columns: columns, spacing: 14) {
-                            ForEach(activities) { activity in
-                                ActivityCard(activity: activity)
-                            }
-                        }
-                    }
+                    dailySession
+                    postcardFeature
+                    suggestedActivities
+                    journalPreview
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 28)
-                .padding(.bottom, 32)
+                .padding(.bottom, 36)
             }
         }
     }
 
     private var greeting: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Good morning,")
-                .font(.title3)
-                .foregroundStyle(.secondary)
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Good morning,")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
 
-            Text("User")
-                .font(.system(size: 36, weight: .bold, design: .rounded))
-                .foregroundStyle(Color.primary)
+                Text("User")
+                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color.primary)
+            }
+
+            Spacer()
+
+            Image(systemName: "scribble.variable")
+                .font(.system(size: 24, weight: .medium))
+                .foregroundStyle(Color(red: 0.30, green: 0.34, blue: 0.31))
+                .frame(width: 52, height: 52)
+                .background(.white, in: Circle())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var dailySession: some View {
+        HStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .stroke(.white.opacity(0.28), lineWidth: 5)
+
+                Image(systemName: "timer")
+                    .font(.system(size: 25, weight: .medium))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 58, height: 58)
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text("YOUR DAILY PAUSE")
+                    .font(.caption.weight(.bold))
+                    .tracking(1.1)
+                    .foregroundStyle(.white.opacity(0.78))
+
+                Text("5-minute drawing")
+                    .font(.title3.bold())
+                    .foregroundStyle(.white)
+
+                Text("A small sketch, just for today.")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+
+            Spacer(minLength: 0)
+
+            Image(systemName: "arrow.up.right")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(.white.opacity(0.2), in: Circle())
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.37, green: 0.56, blue: 0.48), Color(red: 0.25, green: 0.42, blue: 0.37)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+        }
+    }
+
+    private var postcardFeature: some View {
+        HStack(spacing: 16) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color(red: 0.98, green: 0.88, blue: 0.70))
+                    .frame(width: 78, height: 78)
+                    .rotationEffect(.degrees(-5))
+
+                Image(systemName: "sun.max.fill")
+                    .font(.system(size: 30))
+                    .foregroundStyle(Color(red: 0.90, green: 0.56, blue: 0.32))
+                    .offset(x: -3, y: -2)
+
+                Image(systemName: "water.waves")
+                    .font(.system(size: 27, weight: .medium))
+                    .foregroundStyle(Color(red: 0.39, green: 0.65, blue: 0.72))
+                    .offset(y: 17)
+            }
+            .frame(width: 86, height: 86)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("MAKE SOMETHING TO SHARE")
+                    .font(.caption2.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+
+                Text("Draw a postcard")
+                    .font(.headline)
+                    .foregroundStyle(Color.primary)
+
+                Text("Create a tiny hello for someone.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color.black.opacity(0.04), lineWidth: 1)
+        }
+    }
+
+    private var suggestedActivities: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Suggested activities")
+                    .font(.title2.bold())
+                    .foregroundStyle(Color.primary)
+
+                Text("Pick an idea and make it your own")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            LazyVGrid(columns: columns, spacing: 14) {
+                ForEach(activities) { activity in
+                    ActivityCard(activity: activity)
+                }
+            }
+        }
+    }
+
+    private var journalPreview: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "book.closed.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color(red: 0.48, green: 0.61, blue: 0.45))
+                .frame(width: 46, height: 46)
+                .background(Color(red: 0.89, green: 0.93, blue: 0.86), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your drawing journal")
+                    .font(.headline)
+                    .foregroundStyle(Color.primary)
+
+                Text("Save ideas and look back on what you made.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 0)
+
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(16)
+        .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -74,11 +213,11 @@ private struct ActivityCard: View {
     let activity: Activity
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             Image(systemName: activity.symbol)
-                .font(.system(size: 23, weight: .semibold))
+                .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 48, height: 48)
+                .frame(width: 46, height: 46)
                 .background(activity.tint, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
 
             VStack(alignment: .leading, spacing: 5) {
@@ -101,7 +240,7 @@ private struct ActivityCard: View {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .stroke(Color.black.opacity(0.04), lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.04), radius: 12, y: 5)
+        .shadow(color: .black.opacity(0.035), radius: 10, y: 4)
     }
 }
 
