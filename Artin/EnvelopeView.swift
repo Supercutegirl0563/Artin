@@ -3,11 +3,11 @@ import SwiftUI
 struct EnvelopeView: View {
     var body: some View {
         GeometryReader { geometry in
-            let letterWidth = min(geometry.size.width - 48, 560)
+            let envelopeWidth = min(geometry.size.width - 40, 560)
 
-            AirmailLetter()
-                .frame(width: letterWidth)
-                .aspectRatio(2.15, contentMode: .fit)
+            AirmailEnvelope()
+                .frame(width: envelopeWidth)
+                .aspectRatio(1.7, contentMode: .fit)
                 .shadow(color: .black.opacity(0.16), radius: 18, x: 0, y: 11)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.white.ignoresSafeArea())
@@ -16,29 +16,23 @@ struct EnvelopeView: View {
     }
 }
 
-private struct AirmailLetter: View {
+private struct AirmailEnvelope: View {
     var body: some View {
         GeometryReader { geometry in
-            let size = geometry.size
-            let border = min(size.width, size.height) * 0.055
+            let border = min(geometry.size.width, geometry.size.height) * 0.09
 
-            ZStack {
-                Rectangle()
-                    .fill(Color(red: 0.82, green: 0.16, blue: 0.19))
-
-                AirmailBorderPattern()
-                    .clipShape(Rectangle())
-
-                Rectangle()
-                    .fill(Color(red: 0.99, green: 0.99, blue: 0.98))
-                    .padding(border)
-
-                Rectangle()
-                    .stroke(Color.black.opacity(0.06), lineWidth: 1)
-                    .padding(border)
-            }
+            Rectangle()
+                .fill(Color(red: 0.99, green: 0.99, blue: 0.98))
+                .overlay {
+                    AirmailBorderPattern()
+                        .clipShape(Rectangle())
+                }
+                .overlay {
+                    Rectangle()
+                        .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                        .padding(border)
+                }
         }
-        .accessibilityLabel("Airmail letter with red and blue striped border")
     }
 }
 
