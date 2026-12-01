@@ -1,6 +1,8 @@
 import SwiftUI
+import HandDrawnFont
 
 struct HomePage: View {
+
     private let activities = [
         Activity(title: "Draw from a photo", subtitle: "See how closely you can match it", symbol: "photo.on.rectangle.angled", tint: Color(red: 0.49, green: 0.69, blue: 0.88)),
         Activity(title: "Postcard studio", subtitle: "Make a little note to send", symbol: "envelope.open.fill", tint: Color(red: 0.91, green: 0.55, blue: 0.57)),
@@ -35,17 +37,16 @@ struct HomePage: View {
 
     private var greeting: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Good morning,")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-
-                Text("User")
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color.primary)
-            }
-
-            Spacer()
+            HandDrawnText(
+                "\(timeBasedSalutation) User",
+                style: HandDrawnTextStyle(
+                    glyphHeight: 38,
+                    color: Color(red: 0.30, green: 0.34, blue: 0.31),
+                    lineWidth: 2
+                ),
+                animation: HandDrawnAnimation(speedMultiplier: 4)
+            )
+            .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
 
             Image(systemName: "scribble.variable")
                 .font(.system(size: 24, weight: .medium))
@@ -54,6 +55,21 @@ struct HomePage: View {
                 .background(.white, in: Circle())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var timeBasedSalutation: String {
+        let hour = Calendar.current.component(.hour, from: .now)
+
+        switch hour {
+        case 5..<12:
+            return "Good morning,"
+        case 12..<17:
+            return "Good afternoon,"
+        case 17..<21:
+            return "Good evening,"
+        default:
+            return "Good night,"
+        }
     }
 
     private var dailySession: some View {

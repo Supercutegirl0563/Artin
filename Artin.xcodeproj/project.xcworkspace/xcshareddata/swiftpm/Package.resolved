@@ -1,6 +1,15 @@
 {
-  "originHash" : "cf65c981dd3aa3b791c135d75b2112fef2ee5d9ffee1c9ff4c9de2ae2fb623d6",
+  "originHash" : "5f9fdd69cc7ab1f3c51abbe122f2cb9925ef60821863a2744f9086a41af1e22e",
   "pins" : [
+    {
+      "identity" : "handdrawnfont",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jipvandervelde/HandDrawnFont.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "9f6e09db8f2c7437314e8ac8a38179a8a1c97fc6"
+      }
+    },
     {
       "identity" : "notchmyproblem",
       "kind" : "remoteSourceControl",

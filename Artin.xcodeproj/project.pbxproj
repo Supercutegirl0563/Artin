@@ -7,7 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		BF0402FF30A9536D00E59DF0 /* NotchMyProblem in Frameworks */ = {isa = PBXBuildFile; productRef = BF0402FE30A9536D00E59DF0 /* NotchMyProblem */; };
+		BF54418930BD953C007CDA19 /* HandDrawnFont in Frameworks */ = {isa = PBXBuildFile; productRef = BF54418830BD953C007CDA19 /* HandDrawnFont */; };
+		BF54418B30BD953C007CDA19 /* HandDrawnFontDebug in Frameworks */ = {isa = PBXBuildFile; productRef = BF54418A30BD953C007CDA19 /* HandDrawnFontDebug */; };
+		BF54418E30BD9574007CDA19 /* NotchMyProblem in Frameworks */ = {isa = PBXBuildFile; productRef = BF54418D30BD9574007CDA19 /* NotchMyProblem */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -37,7 +39,9 @@
 		000000000000000130000000 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
-				BF0402FF30A9536D00E59DF0 /* NotchMyProblem in Frameworks */,
+				BF54418E30BD9574007CDA19 /* NotchMyProblem in Frameworks */,
+				BF54418930BD953C007CDA19 /* HandDrawnFont in Frameworks */,
+				BF54418B30BD953C007CDA19 /* HandDrawnFontDebug in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -78,7 +82,9 @@
 			);
 			name = Artin;
 			packageProductDependencies = (
-				BF0402FE30A9536D00E59DF0 /* NotchMyProblem */,
+				BF54418830BD953C007CDA19 /* HandDrawnFont */,
+				BF54418A30BD953C007CDA19 /* HandDrawnFontDebug */,
+				BF54418D30BD9574007CDA19 /* NotchMyProblem */,
 			);
 			productName = MyApp;
 			productReference = 000000000000000000000120 /* Artin.app */;
@@ -109,7 +115,8 @@
 			mainGroup = 000000000000000000000001;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				BF0402FD30A9536D00E59DF0 /* XCRemoteSwiftPackageReference "NotchMyProblem" */,
+				BF54418730BD953C007CDA19 /* XCRemoteSwiftPackageReference "HandDrawnFont" */,
+				BF54418C30BD9574007CDA19 /* XCRemoteSwiftPackageReference "NotchMyProblem" */,
 			);
 			preferredProjectObjectVersion = 90;
 			productRefGroup = 000000000000000000000020 /* Products */;
@@ -370,7 +377,15 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		BF0402FD30A9536D00E59DF0 /* XCRemoteSwiftPackageReference "NotchMyProblem" */ = {
+		BF54418730BD953C007CDA19 /* XCRemoteSwiftPackageReference "HandDrawnFont" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/jipvandervelde/HandDrawnFont.git";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+		BF54418C30BD9574007CDA19 /* XCRemoteSwiftPackageReference "NotchMyProblem" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/Aeastr/NotchMyProblem";
 			requirement = {
@@ -381,9 +396,19 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		BF0402FE30A9536D00E59DF0 /* NotchMyProblem */ = {
+		BF54418830BD953C007CDA19 /* HandDrawnFont */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = BF0402FD30A9536D00E59DF0 /* XCRemoteSwiftPackageReference "NotchMyProblem" */;
+			package = BF54418730BD953C007CDA19 /* XCRemoteSwiftPackageReference "HandDrawnFont" */;
+			productName = HandDrawnFont;
+		};
+		BF54418A30BD953C007CDA19 /* HandDrawnFontDebug */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BF54418730BD953C007CDA19 /* XCRemoteSwiftPackageReference "HandDrawnFont" */;
+			productName = HandDrawnFontDebug;
+		};
+		BF54418D30BD9574007CDA19 /* NotchMyProblem */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BF54418C30BD9574007CDA19 /* XCRemoteSwiftPackageReference "NotchMyProblem" */;
 			productName = NotchMyProblem;
 		};
 /* End XCSwiftPackageProductDependency section */
