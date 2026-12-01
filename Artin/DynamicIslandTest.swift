@@ -15,9 +15,13 @@ struct DynamicIslandTest: View {
 
     @State private var isExpanded = false
     @State private var postcardDrawingBounds = CGRect.zero
-    @State private var isSendingPostcard = false
-    @State private var isEnvelopeClosed = false
-    @State private var didFinishPostcard = false
+    @State private var postcardZoom: CGFloat = 1
+    @State private var postcardRotation: Angle = .zero
+    @GestureState private var liveMagnification: CGFloat = 1
+    @GestureState private var liveRotation: Angle = .zero
+    @State private var isPinchingCard = false
+    @State private var isRotatingCard = false
+    @State private var lastCardTransformDate = Date.distantPast
     
     @State private var BrushList: [String] = ["Pen", "Marker", "Eraser"]
     
@@ -48,6 +52,7 @@ struct DynamicIslandTest: View {
     @State private var paletteSwipeRemainder: CGFloat = 0
     @State private var newPaletteColor: Color = .blue
     @State private var drawingStrokes: [DrawingStroke] = []
+    @State private var redoStrokes: [DrawingStroke] = []
     @State private var activeDrawingStroke: DrawingStroke?
     @State private var drawingStartHapticTick = 0
     @State private var drawingHoldHapticTask: Task<Void, Never>?
@@ -61,18 +66,12 @@ struct DynamicIslandTest: View {
         GeometryReader { geo in
             let cardWidth = min(geo.size.width - 56, 350)
             let cardHeight = cardWidth / 1.48
-            let cardCenter = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.45)
-            let envelopeCenter = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.72)
+            let cardCenter = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.5)
 
             ZStack {
                 if postcardMode {
                     Color(red: 0.91, green: 0.90, blue: 0.87)
                         .ignoresSafeArea()
-
-                    PostcardEnvelopeBack()
-                        .frame(width: cardWidth * 1.08, height: cardHeight * 0.67)
-                        .position(envelopeCenter)
-                        .zIndex(0)
 
                     PostcardArtworkView(
                         strokes: drawingStrokes,
@@ -82,50 +81,11 @@ struct DynamicIslandTest: View {
                     )
                     .frame(width: cardWidth, height: cardHeight)
                     .position(cardCenter)
-                    .offset(y: isSendingPostcard ? geo.size.height * 0.24 : 0)
-                    .rotation3DEffect(
-                        .degrees(isSendingPostcard ? 58 : 0),
-                        axis: (x: 1, y: 0, z: 0),
-                        anchor: .center,
-                        perspective: 0.65
-                    )
-                    .scaleEffect(isSendingPostcard ? 0.82 : 1)
-                    .shadow(color: .black.opacity(0.18), radius: 18, y: 12)
-                    .zIndex(1)
-                    .animation(.spring(response: 0.85, dampingFraction: 0.82), value: isSendingPostcard)
-
-                    PostcardEnvelopeFront(isClosed: isEnvelopeClosed)
-                        .frame(width: cardWidth * 1.08, height: cardHeight * 0.67)
-                        .position(envelopeCenter)
-                        .zIndex(2)
-
-                    VStack {
-                        Spacer()
-                        if didFinishPostcard {
-                            Label("Your postcard is ready!", systemImage: "checkmark.seal.fill")
-                                .font(.headline)
-                                .foregroundStyle(Color(red: 0.24, green: 0.35, blue: 0.29))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 16)
-                                .background(.white, in: Capsule())
-                                .onTapGesture(perform: resetPostcard)
-                        } else {
-                            Button(action: finishPostcard) {
-                                Label("Slide into envelope", systemImage: "envelope.fill")
-                                    .font(.headline)
-                                    .foregroundStyle(.white)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 16)
-                                    .background(Color(red: 0.29, green: 0.42, blue: 0.35), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isSendingPostcard)
-                        }
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
-                    .zIndex(3)
-                    .allowsHitTesting(!isExpanded)
+                    .scaleEffect(effectivePostcardZoom)
+                    .rotationEffect(effectivePostcardRotation)
+                    .shadow(color: .black.opacity(0.16), radius: 13, y: 9)
+                    .simultaneousGesture(postcardZoomGesture, isEnabled: postcardMode)
+                    .simultaneousGesture(postcardRotationGesture, isEnabled: postcardMode)
                 } else {
                     Color(
                         red: 145.0 / 255.0,
@@ -458,7 +418,7 @@ struct DynamicIslandTest: View {
             }
             .simultaneousGesture(
                     holdToDrawGesture,
-                    isEnabled: !isExpanded && (!postcardMode || (!isSendingPostcard && !didFinishPostcard))
+                    isEnabled: !isExpanded
                 )
             .simultaneousGesture(
                 DragGesture(minimumDistance: 8, coordinateSpace: .named("toolboxRows"))
@@ -566,6 +526,10 @@ struct DynamicIslandTest: View {
                         horizontalHapticRemainder = 0
                     }
             )
+            .background {
+                MultiFingerTapListener(onUndo: undoLastStroke, onRedo: redoLastStroke)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
         .ignoresSafeArea()
         .sheet(isPresented: $isShowingAppleColorPicker, onDismiss: finishCustomColorSelection) {
@@ -636,42 +600,91 @@ struct DynamicIslandTest: View {
         )
     }
 
+    private var effectivePostcardZoom: CGFloat {
+        min(max(postcardZoom * liveMagnification, 1), 4)
+    }
+
+    private var effectivePostcardRotation: Angle {
+        snappedRotation(postcardRotation + liveRotation)
+    }
+
+    private func snappedRotation(_ angle: Angle) -> Angle {
+        let quarterTurn = Double.pi / 2
+        let nearestSnap = (angle.radians / quarterTurn).rounded() * quarterTurn
+        let snapThreshold = Angle(degrees: 5).radians
+        return abs(angle.radians - nearestSnap) <= snapThreshold
+            ? .radians(nearestSnap)
+            : angle
+    }
+
+    private var postcardZoomGesture: some Gesture {
+        MagnifyGesture()
+            .updating($liveMagnification) { value, gestureState, _ in
+                gestureState = value.magnification
+            }
+            .onChanged { _ in
+                lastCardTransformDate = Date()
+                guard !isPinchingCard else { return }
+                isPinchingCard = true
+                activeDrawingStroke = nil
+                cancelDrawingStartHaptic()
+            }
+            .onEnded { value in
+                postcardZoom = min(max(postcardZoom * value.magnification, 1), 4)
+                isPinchingCard = false
+            }
+    }
+
+    private var postcardRotationGesture: some Gesture {
+        RotationGesture(minimumAngleDelta: .zero)
+            .updating($liveRotation) { value, gestureState, _ in
+                gestureState = value
+            }
+            .onChanged { _ in
+                lastCardTransformDate = Date()
+                guard !isRotatingCard else { return }
+                isRotatingCard = true
+                activeDrawingStroke = nil
+                cancelDrawingStartHaptic()
+            }
+            .onEnded { value in
+                postcardRotation = snappedRotation(postcardRotation + value)
+                isRotatingCard = false
+            }
+    }
+
     private func canDraw(from point: CGPoint) -> Bool {
-        !postcardMode || postcardDrawingBounds.contains(point)
+        guard postcardMode else { return true }
+        let localPoint = drawingPoint(for: point)
+        return CGRect(origin: .zero, size: postcardDrawingBounds.size).contains(localPoint)
     }
 
     private func drawingPoint(for point: CGPoint) -> CGPoint {
         guard postcardMode else { return point }
+        let zoom = effectivePostcardZoom
+        let offsetX = point.x - postcardDrawingBounds.midX
+        let offsetY = point.y - postcardDrawingBounds.midY
+        let angle = effectivePostcardRotation.radians
+        let localX = cos(angle) * offsetX + sin(angle) * offsetY
+        let localY = -sin(angle) * offsetX + cos(angle) * offsetY
         return CGPoint(
-            x: point.x - postcardDrawingBounds.minX,
-            y: point.y - postcardDrawingBounds.minY
+            x: localX / zoom + postcardDrawingBounds.width / 2,
+            y: localY / zoom + postcardDrawingBounds.height / 2
         )
     }
 
-    private func finishPostcard() {
-        guard !isSendingPostcard, !didFinishPostcard else { return }
-        isExpanded = false
-
-        withAnimation(.spring(response: 0.85, dampingFraction: 0.82)) {
-            isSendingPostcard = true
-        }
-
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(900))
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.78)) {
-                isEnvelopeClosed = true
-            }
-            try? await Task.sleep(for: .milliseconds(550))
-            didFinishPostcard = true
-        }
+    private func undoLastStroke() {
+        guard Date().timeIntervalSince(lastCardTransformDate) > 0.35,
+              let stroke = drawingStrokes.popLast() else { return }
+        redoStrokes.append(stroke)
+        activeDrawingStroke = nil
     }
 
-    private func resetPostcard() {
-        drawingStrokes.removeAll()
+    private func redoLastStroke() {
+        guard Date().timeIntervalSince(lastCardTransformDate) > 0.35,
+              let stroke = redoStrokes.popLast() else { return }
+        drawingStrokes.append(stroke)
         activeDrawingStroke = nil
-        isSendingPostcard = false
-        isEnvelopeClosed = false
-        didFinishPostcard = false
     }
 
     private var holdToDrawGesture: some Gesture {
@@ -710,7 +723,7 @@ struct DynamicIslandTest: View {
                 cancelDrawingStartHaptic()
                 defer { activeDrawingStroke = nil }
                 guard !isExpanded, case .second(true, let drag?) = value else { return }
-                guard !postcardMode || (postcardDrawingBounds.contains(drag.startLocation) && activeDrawingStroke != nil) else { return }
+                guard !postcardMode || (canDraw(from: drag.startLocation) && activeDrawingStroke != nil) else { return }
 
                 var stroke = activeDrawingStroke ?? DrawingStroke(
                     points: [drawingPoint(for: drag.startLocation)],
@@ -723,6 +736,7 @@ struct DynamicIslandTest: View {
                     stroke.points.append(point)
                 }
                 drawingStrokes.append(stroke)
+                redoStrokes.removeAll()
             }
     }
 
@@ -820,6 +834,113 @@ struct DynamicIslandTest: View {
     }
 }
 
+private struct MultiFingerTapListener: UIViewRepresentable {
+    let onUndo: () -> Void
+    let onRedo: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onUndo: onUndo, onRedo: onRedo)
+    }
+
+    func makeUIView(context: Context) -> ListenerView {
+        let view = ListenerView()
+        view.onWindowChange = { [weak coordinator = context.coordinator] window in
+            coordinator?.install(on: window)
+        }
+        return view
+    }
+
+    func updateUIView(_ view: ListenerView, context: Context) {
+        context.coordinator.onUndo = onUndo
+        context.coordinator.onRedo = onRedo
+        context.coordinator.install(on: view.window)
+        view.onWindowChange = { [weak coordinator = context.coordinator] window in
+            coordinator?.install(on: window)
+        }
+    }
+
+    static func dismantleUIView(_ view: ListenerView, coordinator: Coordinator) {
+        coordinator.uninstall()
+    }
+
+    final class ListenerView: UIView {
+        var onWindowChange: ((UIWindow?) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            onWindowChange?(window)
+        }
+
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+            false
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var onUndo: () -> Void
+        var onRedo: () -> Void
+        private weak var attachedWindow: UIWindow?
+        private var undoRecognizer: UITapGestureRecognizer?
+        private var redoRecognizer: UITapGestureRecognizer?
+
+        init(onUndo: @escaping () -> Void, onRedo: @escaping () -> Void) {
+            self.onUndo = onUndo
+            self.onRedo = onRedo
+        }
+
+        func install(on window: UIWindow?) {
+            guard let window, attachedWindow !== window else { return }
+            uninstall()
+
+            let undo = UITapGestureRecognizer(target: self, action: #selector(undoTapped))
+            undo.numberOfTouchesRequired = 2
+            undo.cancelsTouchesInView = false
+            undo.delaysTouchesBegan = false
+            undo.delegate = self
+
+            let redo = UITapGestureRecognizer(target: self, action: #selector(redoTapped))
+            redo.numberOfTouchesRequired = 3
+            redo.cancelsTouchesInView = false
+            redo.delaysTouchesBegan = false
+            redo.delegate = self
+
+            window.addGestureRecognizer(undo)
+            window.addGestureRecognizer(redo)
+            undoRecognizer = undo
+            redoRecognizer = redo
+            attachedWindow = window
+        }
+
+        func uninstall() {
+            if let undoRecognizer {
+                attachedWindow?.removeGestureRecognizer(undoRecognizer)
+            }
+            if let redoRecognizer {
+                attachedWindow?.removeGestureRecognizer(redoRecognizer)
+            }
+            undoRecognizer = nil
+            redoRecognizer = nil
+            attachedWindow = nil
+        }
+
+        @objc private func undoTapped() {
+            onUndo()
+        }
+
+        @objc private func redoTapped() {
+            onRedo()
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            true
+        }
+    }
+}
+
 private struct DrawingStroke {
     var points: [CGPoint]
     let color: Color
@@ -853,7 +974,6 @@ private struct PostcardArtworkView: View {
         }
         .frame(width: width, height: height)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .allowsHitTesting(false)
     }
 
     private func draw(_ stroke: DrawingStroke, in context: inout GraphicsContext) {
@@ -888,15 +1008,16 @@ private struct PostcardEnvelopeBack: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color(red: 0.79, green: 0.70, blue: 0.57))
+                .fill(Color(red: 0.77, green: 0.67, blue: 0.52))
 
-            EnvelopePocketShape()
-                .fill(Color(red: 0.91, green: 0.84, blue: 0.72))
+            EnvelopeBackSeams()
+                .stroke(Color(red: 0.61, green: 0.51, blue: 0.39).opacity(0.5), lineWidth: 1)
 
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                .stroke(Color.white.opacity(0.55), lineWidth: 1)
+                .padding(1)
         }
-        .shadow(color: .black.opacity(0.13), radius: 14, y: 9)
+        .shadow(color: .black.opacity(0.2), radius: 16, y: 11)
     }
 }
 
@@ -904,29 +1025,84 @@ private struct PostcardEnvelopeFront: View {
     let isClosed: Bool
 
     var body: some View {
-        ZStack {
-            EnvelopePocketShape()
-                .fill(Color(red: 0.94, green: 0.87, blue: 0.75))
+        GeometryReader { geometry in
+            let size = geometry.size
+            let seam = Color(red: 0.62, green: 0.51, blue: 0.38).opacity(0.48)
 
-            EnvelopePocketShape()
-                .stroke(Color(red: 0.72, green: 0.62, blue: 0.49).opacity(0.45), lineWidth: 1)
+            ZStack(alignment: .top) {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Color(red: 0.91, green: 0.81, blue: 0.64))
 
-            EnvelopeFlapShape()
-                .fill(Color(red: 0.97, green: 0.91, blue: 0.81))
-                .overlay {
-                    EnvelopeFlapShape()
-                        .stroke(Color(red: 0.72, green: 0.62, blue: 0.49).opacity(0.45), lineWidth: 1)
-                }
-                .rotation3DEffect(
-                    .degrees(isClosed ? 0 : 180),
-                    axis: (x: 1, y: 0, z: 0),
-                    anchor: .top,
-                    perspective: 0.55
-                )
-                .animation(.spring(response: 0.55, dampingFraction: 0.78), value: isClosed)
+                EnvelopePocketShape()
+                    .fill(LinearGradient(
+                        colors: [Color(red: 0.96, green: 0.89, blue: 0.76), Color(red: 0.89, green: 0.79, blue: 0.62)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ))
+
+                EnvelopePocketSeams()
+                    .stroke(seam, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+
+                // A small paper seal gives the flap a clear closing point.
+                Circle()
+                    .fill(Color(red: 0.69, green: 0.36, blue: 0.28))
+                    .frame(width: 15, height: 15)
+                    .overlay(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1))
+                    .position(x: size.width / 2, y: size.height * 0.365)
+                    .opacity(isClosed ? 1 : 0)
+                    .zIndex(2)
+
+                EnvelopeFlapShape()
+                    .fill(LinearGradient(
+                        colors: [Color(red: 0.98, green: 0.92, blue: 0.81), Color(red: 0.91, green: 0.81, blue: 0.65)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ))
+                    .overlay {
+                        EnvelopeFlapShape()
+                            .stroke(seam, lineWidth: 1.2)
+                    }
+                    .frame(height: size.height * 0.48)
+                    .rotation3DEffect(
+                        .degrees(isClosed ? 0 : 180),
+                        axis: (x: 1, y: 0, z: 0),
+                        anchor: .top,
+                        perspective: 0.55
+                    )
+                    .animation(.spring(response: 0.62, dampingFraction: 0.76), value: isClosed)
+                    .zIndex(isClosed ? 3 : 1)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(Color(red: 0.62, green: 0.51, blue: 0.38).opacity(0.45), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .allowsHitTesting(false)
+    }
+}
+
+private struct EnvelopeBackSeams: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + 1, y: rect.height * 0.34))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.height * 0.67))
+        path.addLine(to: CGPoint(x: rect.maxX - 1, y: rect.height * 0.34))
+        return path
+    }
+}
+
+private struct EnvelopePocketSeams: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.height * 0.34))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.height * 0.70))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.height * 0.34))
+        path.move(to: CGPoint(x: rect.minX, y: rect.height * 0.34))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - 16))
+        path.move(to: CGPoint(x: rect.maxX, y: rect.height * 0.34))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - 16))
+        return path
     }
 }
 
@@ -946,9 +1122,9 @@ private struct EnvelopePocketShape: Shape {
 private struct EnvelopeFlapShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.34))
-        path.addLine(to: CGPoint(x: rect.midX, y: rect.minY + rect.height * 0.74))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.34))
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
         path.closeSubpath()
         return path
     }
