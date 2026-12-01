@@ -32,6 +32,15 @@ private struct AirmailEnvelope: View {
                         .stroke(Color.black.opacity(0.08), lineWidth: 1)
                         .padding(border)
                 }
+                .overlay(alignment: .bottomLeading) {
+                    Image("Artin")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: geometry.size.width * 0.18)
+                        .padding(.leading, border * 1.5)
+                        .padding(.bottom, border * 1.5)
+                        .offset(x: -5, y: 15)
+                }
         }
     }
 }
