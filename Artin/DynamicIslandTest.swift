@@ -406,6 +406,11 @@ struct DynamicIslandTest: View {
             }
             .sensoryFeedback(.selection, trigger: paletteSelectionHapticTick)
             .sensoryFeedback(.selection, trigger: horizontalHapticTick)
+            .sensoryFeedback(.selection, trigger: postcardRotation) { oldValue, newValue in
+                let oldSnap = rotationSnapIndex(for: oldValue)
+                let newSnap = rotationSnapIndex(for: newValue)
+                return newSnap != nil && newSnap != oldSnap
+            }
             .sensoryFeedback(.impact(weight: .light), trigger: drawingStartHapticTick)
             .simultaneousGesture(
                 TapGesture().onEnded {
@@ -620,6 +625,17 @@ struct DynamicIslandTest: View {
         return abs(angle.radians - nearestSnap) <= snapThreshold
             ? .radians(nearestSnap)
             : angle
+    }
+
+    private func rotationSnapIndex(for angle: Angle) -> Int? {
+        guard angle.radians.isFinite else { return nil }
+        let quarterTurn = Double.pi / 2
+        let snapNumber = (angle.radians / quarterTurn).rounded()
+        let nearestSnap = snapNumber * quarterTurn
+        guard abs(angle.radians - nearestSnap) <= Angle(degrees: 5).radians else {
+            return nil
+        }
+        return Int(snapNumber)
     }
 
     private var postcardTransformGesture: some Gesture {
