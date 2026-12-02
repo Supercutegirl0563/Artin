@@ -85,7 +85,6 @@ struct DynamicIslandTest: View {
                     .rotationEffect(effectivePostcardRotation)
                     .shadow(color: .black.opacity(0.16), radius: 13, y: 9)
                     .simultaneousGesture(postcardZoomGesture, isEnabled: postcardMode)
-                    .simultaneousGesture(postcardRotationGesture, isEnabled: postcardMode)
                 } else {
                     Color(
                         red: 145.0 / 255.0,
@@ -399,6 +398,7 @@ struct DynamicIslandTest: View {
                 }
             }
             .coordinateSpace(name: "toolboxRows")
+            .simultaneousGesture(postcardRotationGesture, isEnabled: postcardMode)
             .onPreferenceChange(ControlRowFramesKey.self) { controlRowFrames = $0 }
             .statusBarHidden(true)
             .sensoryFeedback(.selection, trigger: selectedControlRow) { oldValue, newValue in
