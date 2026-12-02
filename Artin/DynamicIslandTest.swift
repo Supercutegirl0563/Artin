@@ -77,7 +77,7 @@ struct DynamicIslandTest: View {
             let cardWidth = min(geo.size.width - 56, 350)
             let cardHeight = cardWidth / 1.48
             let cardCenter = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.5)
-            let envelopeWidth = min(geo.size.width - 36, 480)
+            let envelopeWidth = min(geo.size.width - 12, 560)
             let envelopeHeight = envelopeWidth / 1.7
 
             ZStack {
@@ -660,8 +660,8 @@ struct DynamicIslandTest: View {
         pendingCustomColorTap = nil
         withAnimation(.spring(response: 0.65, dampingFraction: 0.82)) {
             postcardZoom = 1
-            postcardRotation = .zero
-            postcardFinishOffset = -screenSize.height * 0.14
+            postcardRotation = .degrees(90)
+            postcardFinishOffset = -screenSize.height * 0.20
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             guard isFinishingPostcard else { return }
@@ -686,8 +686,8 @@ struct DynamicIslandTest: View {
                     y: screen.midY + postcardFinishOffset + value.translation.height
                 )
                 let envelopeCenter = CGPoint(x: screen.midX, y: envelopeDropCenterY)
-                let hitWidth = min(screen.width - 36, 480) / 1.7 + screen.width * 0.35
-                let hitHeight = min(screen.width - 36, 480) + screen.height * 0.12
+                let hitWidth = min(screen.width - 12, 560) / 1.7 + screen.width * 0.35
+                let hitHeight = min(screen.width - 12, 560) + screen.height * 0.12
                 guard abs(cardCenter.x - envelopeCenter.x) < hitWidth / 2,
                       abs(cardCenter.y - envelopeCenter.y) < hitHeight / 2 else {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) {
