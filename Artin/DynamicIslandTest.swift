@@ -17,8 +17,10 @@ struct DynamicIslandTest: View {
     @State private var postcardDrawingBounds = CGRect.zero
     @State private var postcardZoom: CGFloat = 1
     @State private var postcardRotation: Angle = .zero
-    @GestureState private var liveMagnification: CGFloat = 1
-    @GestureState private var liveRotation: Angle = .zero
+    @State private var postcardZoomGestureStart: CGFloat = 1
+    @State private var postcardRotationGestureStart: Angle = .zero
+    @State private var isPinchingCard = false
+    @State private var isRotatingCard = false
     @State private var isTransformingCard = false
     @State private var lastCardTransformDate = Date.distantPast
     
@@ -79,10 +81,10 @@ struct DynamicIslandTest: View {
                         height: cardHeight
                     )
                     .frame(width: cardWidth, height: cardHeight)
-                    .position(cardCenter)
-                    .scaleEffect(effectivePostcardZoom)
-                    .rotationEffect(effectivePostcardRotation)
+                    .scaleEffect(effectivePostcardZoom, anchor: .center)
+                    .rotationEffect(effectivePostcardRotation, anchor: .center)
                     .shadow(color: .black.opacity(0.16), radius: 13, y: 9)
+                    .position(cardCenter)
                 } else {
                     Color(
                         red: 145.0 / 255.0,
@@ -599,11 +601,16 @@ struct DynamicIslandTest: View {
     }
 
     private var effectivePostcardZoom: CGFloat {
-        min(max(postcardZoom * liveMagnification, 1), 4)
+        clampedPostcardZoom(postcardZoom)
+    }
+
+    private func clampedPostcardZoom(_ zoom: CGFloat) -> CGFloat {
+        guard zoom.isFinite else { return 1 }
+        return min(max(zoom, 1), 4)
     }
 
     private var effectivePostcardRotation: Angle {
-        snappedRotation(postcardRotation + liveRotation)
+        snappedRotation(postcardRotation)
     }
 
     private func snappedRotation(_ angle: Angle) -> Angle {
@@ -618,16 +625,6 @@ struct DynamicIslandTest: View {
     private var postcardTransformGesture: some Gesture {
         MagnifyGesture()
             .simultaneously(with: RotationGesture(minimumAngleDelta: .zero))
-            .updating($liveMagnification) { value, gestureState, _ in
-                if let magnification = value.first {
-                    gestureState = magnification.magnification
-                }
-            }
-            .updating($liveRotation) { value, gestureState, _ in
-                if let rotation = value.second {
-                    gestureState = rotation
-                }
-            }
             .onChanged { value in
                 guard value.first != nil || value.second != nil else { return }
                 lastCardTransformDate = Date()
@@ -636,14 +633,35 @@ struct DynamicIslandTest: View {
                     activeDrawingStroke = nil
                     cancelDrawingStartHaptic()
                 }
-            }
-            .onEnded { value in
+
                 if let magnification = value.first {
-                    postcardZoom = min(max(postcardZoom * magnification.magnification, 1), 4)
+                    if !isPinchingCard {
+                        postcardZoomGestureStart = postcardZoom
+                        isPinchingCard = true
+                    }
+                    let scale = magnification.magnification
+                    if scale.isFinite, scale > 0 {
+                        postcardZoom = clampedPostcardZoom(postcardZoomGestureStart * scale)
+                    }
+                } else {
+                    isPinchingCard = false
                 }
+
                 if let rotation = value.second {
-                    postcardRotation = snappedRotation(postcardRotation + rotation)
+                    if !isRotatingCard {
+                        postcardRotationGestureStart = postcardRotation
+                        isRotatingCard = true
+                    }
+                    if rotation.radians.isFinite {
+                        postcardRotation = snappedRotation(postcardRotationGestureStart + rotation)
+                    }
+                } else {
+                    isRotatingCard = false
                 }
+            }
+            .onEnded { _ in
+                isPinchingCard = false
+                isRotatingCard = false
                 isTransformingCard = false
             }
     }
