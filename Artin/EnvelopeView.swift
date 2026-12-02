@@ -5,7 +5,7 @@ struct EnvelopeView: View {
         GeometryReader { geometry in
             let envelopeWidth = min(geometry.size.width - 40, 560)
 
-            AirmailEnvelope()
+            AirmailEnvelopeArtwork()
                 .frame(width: envelopeWidth)
                 .aspectRatio(1.7, contentMode: .fit)
                 .shadow(color: .black.opacity(0.16), radius: 18, x: 0, y: 11)
@@ -16,7 +16,7 @@ struct EnvelopeView: View {
     }
 }
 
-private struct AirmailEnvelope: View {
+struct AirmailEnvelopeArtwork: View {
     var body: some View {
         GeometryReader { geometry in
             let border = min(geometry.size.width, geometry.size.height) * 0.09

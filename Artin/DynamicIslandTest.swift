@@ -61,6 +61,15 @@ struct DynamicIslandTest: View {
     @State private var toolboxTapCount = 0
     @State private var lastToolboxTapDate: Date?
     @State private var pendingCustomColorTap: Task<Void, Never>?
+    @State private var isFinishingPostcard = false
+    @State private var isEnvelopePresented = false
+    @State private var isCardInsideEnvelope = false
+    @State private var postcardFinishOffset: CGFloat = 0
+    @State private var postcardDragOffset: CGSize = .zero
+    @State private var envelopeCenterY: CGFloat = 0
+    @State private var envelopeRotation: Angle = .degrees(90)
+    @State private var postcardScreenSize: CGSize = .zero
+    @State private var envelopeDropCenterY: CGFloat = 0
     
     var body: some View {
         
@@ -68,11 +77,24 @@ struct DynamicIslandTest: View {
             let cardWidth = min(geo.size.width - 56, 350)
             let cardHeight = cardWidth / 1.48
             let cardCenter = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.5)
+            let envelopeWidth = min(geo.size.width - 36, 480)
+            let envelopeHeight = envelopeWidth / 1.7
 
             ZStack {
                 if postcardMode {
                     Color(red: 0.91, green: 0.90, blue: 0.87)
                         .ignoresSafeArea()
+
+                    if isFinishingPostcard {
+                        AirmailEnvelopeArtwork()
+                            .frame(width: envelopeWidth, height: envelopeHeight)
+                            .shadow(color: .black.opacity(0.2), radius: 18, y: 11)
+                            .rotationEffect(envelopeRotation)
+                            .position(x: geo.size.width / 2, y: envelopeCenterY)
+                            .animation(.spring(response: 0.75, dampingFraction: 0.82), value: envelopeCenterY)
+                            .animation(.spring(response: 0.75, dampingFraction: 0.82), value: envelopeRotation)
+                            .allowsHitTesting(false)
+                    }
 
                     PostcardArtworkView(
                         strokes: drawingStrokes,
@@ -83,8 +105,16 @@ struct DynamicIslandTest: View {
                     .frame(width: cardWidth, height: cardHeight)
                     .scaleEffect(effectivePostcardZoom, anchor: .center)
                     .rotationEffect(effectivePostcardRotation, anchor: .center)
+                    .scaleEffect(isCardInsideEnvelope ? 0.35 : 1)
+                    .opacity(isCardInsideEnvelope ? 0 : 1)
                     .shadow(color: .black.opacity(0.16), radius: 13, y: 9)
-                    .position(cardCenter)
+                    .position(x: cardCenter.x + postcardDragOffset.width,
+                              y: cardCenter.y + postcardFinishOffset + postcardDragOffset.height)
+                    .contentShape(Rectangle())
+                    .gesture(cardIntoEnvelopeGesture, isEnabled: isEnvelopePresented && !isCardInsideEnvelope)
+                    .animation(.spring(response: 0.65, dampingFraction: 0.82), value: postcardFinishOffset)
+                    .animation(.spring(response: 0.25, dampingFraction: 0.88), value: postcardDragOffset)
+                    .animation(.spring(response: 0.55, dampingFraction: 0.82), value: isCardInsideEnvelope)
                 } else {
                     Color(
                         red: 145.0 / 255.0,
@@ -109,9 +139,13 @@ struct DynamicIslandTest: View {
                     Color.clear
                         .onAppear {
                             updatePostcardDrawingBounds(cardCenter: cardCenter, width: cardWidth, height: cardHeight)
+                            postcardScreenSize = geo.size
+                            envelopeDropCenterY = geo.size.height * 0.76
                         }
                         .onChange(of: geo.size) { _, _ in
                             updatePostcardDrawingBounds(cardCenter: cardCenter, width: cardWidth, height: cardHeight)
+                            postcardScreenSize = geo.size
+                            envelopeDropCenterY = geo.size.height * 0.76
                         }
                 }
 
@@ -395,10 +429,28 @@ struct DynamicIslandTest: View {
                         x: rect.midX,
                         y: (rect.minY - 2) + padding + height / 2
                     )
+                    .allowsHitTesting(!isFinishingPostcard)
+                }
+
+                if postcardMode && !isFinishingPostcard {
+                    Button {
+                        finishPostcard(screenSize: geo.size, envelopeTargetY: geo.size.height * 0.76, envelopeWidth: envelopeWidth)
+                    } label: {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 48, height: 48)
+                            .background(Color.blue, in: Circle())
+                            .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Done")
+                    .position(x: geo.size.width - 34, y: geo.safeAreaInsets.top + 36)
+                    .zIndex(5)
                 }
             }
             .coordinateSpace(name: "toolboxRows")
-            .simultaneousGesture(postcardTransformGesture, isEnabled: postcardMode)
+            .simultaneousGesture(postcardTransformGesture, isEnabled: postcardMode && !isFinishingPostcard)
             .onPreferenceChange(ControlRowFramesKey.self) { controlRowFrames = $0 }
             .statusBarHidden(true)
             .sensoryFeedback(.selection, trigger: selectedControlRow) { oldValue, newValue in
@@ -423,12 +475,12 @@ struct DynamicIslandTest: View {
             }
             .simultaneousGesture(
                     holdToDrawGesture,
-                    isEnabled: !isExpanded
+                    isEnabled: !isExpanded && !isFinishingPostcard
                 )
             .simultaneousGesture(
                 DragGesture(minimumDistance: 8, coordinateSpace: .named("toolboxRows"))
                     .onChanged { value in
-                        guard isExpanded else { return }
+                        guard isExpanded, !isFinishingPostcard else { return }
 
                         let translation = value.translation
                         let deltaX = translation.width - previousDragTranslation.width
@@ -544,6 +596,7 @@ struct DynamicIslandTest: View {
     }
     
     private func registerToolboxTap() {
+        guard !isFinishingPostcard else { return }
         let now = Date()
         if let lastToolboxTapDate,
            now.timeIntervalSince(lastToolboxTapDate) <= 0.5 {
@@ -594,6 +647,62 @@ struct DynamicIslandTest: View {
             isShowingAppleColorPicker = true
             pendingCustomColorTap = nil
         }
+    }
+
+    private func finishPostcard(screenSize: CGSize, envelopeTargetY: CGFloat, envelopeWidth: CGFloat) {
+        guard postcardMode, !isFinishingPostcard else { return }
+        isFinishingPostcard = true
+        isExpanded = false
+        activeDrawingStroke = nil
+        cancelDrawingStartHaptic()
+        pendingCustomColorTap?.cancel()
+        pendingCustomColorTap = nil
+        withAnimation(.spring(response: 0.65, dampingFraction: 0.82)) {
+            postcardZoom = 1
+            postcardRotation = .zero
+            postcardFinishOffset = -screenSize.height * 0.14
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard isFinishingPostcard else { return }
+            envelopeCenterY = screenSize.height + envelopeWidth
+            isEnvelopePresented = true
+            withAnimation(.spring(response: 0.8, dampingFraction: 0.82)) {
+                envelopeCenterY = envelopeTargetY
+                envelopeRotation = .degrees(90)
+            }
+        }
+    }
+
+    private var cardIntoEnvelopeGesture: some Gesture {
+        DragGesture(minimumDistance: 4)
+            .onChanged { value in
+                postcardDragOffset = value.translation
+            }
+            .onEnded { value in
+                postcardDragOffset = value.translation
+                let screen = CGRect(origin: .zero, size: postcardScreenSize)
+                let cardCenter = CGPoint(
+                    x: screen.midX + value.translation.width,
+                    y: screen.midY + postcardFinishOffset + value.translation.height
+                )
+                let envelopeCenter = CGPoint(x: screen.midX, y: envelopeDropCenterY)
+                let hitWidth = min(screen.width - 36, 480) / 1.7 + screen.width * 0.35
+                let hitHeight = min(screen.width - 36, 480) + screen.height * 0.12
+                guard abs(cardCenter.x - envelopeCenter.x) < hitWidth / 2,
+                      abs(cardCenter.y - envelopeCenter.y) < hitHeight / 2 else {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) {
+                        postcardDragOffset = .zero
+                    }
+                    return
+                }
+
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.82)) {
+                    isCardInsideEnvelope = true
+                    postcardDragOffset = CGSize(width: 0, height: envelopeCenter.y - screen.midY - postcardFinishOffset)
+                    envelopeCenterY = screen.midY
+                    envelopeRotation = .zero
+                }
+            }
     }
 
     private func updatePostcardDrawingBounds(cardCenter: CGPoint, width: CGFloat, height: CGFloat) {
