@@ -651,6 +651,7 @@ struct DynamicIslandTest: View {
 
     private func finishPostcard(screenSize: CGSize, envelopeTargetY: CGFloat, envelopeWidth: CGFloat) {
         guard postcardMode, !isFinishingPostcard else { return }
+        envelopeCenterY = screenSize.height + envelopeWidth
         isFinishingPostcard = true
         isExpanded = false
         activeDrawingStroke = nil
@@ -664,7 +665,6 @@ struct DynamicIslandTest: View {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             guard isFinishingPostcard else { return }
-            envelopeCenterY = screenSize.height + envelopeWidth
             isEnvelopePresented = true
             withAnimation(.spring(response: 0.8, dampingFraction: 0.82)) {
                 envelopeCenterY = envelopeTargetY
