@@ -19,8 +19,7 @@ struct DynamicIslandTest: View {
     @State private var postcardRotation: Angle = .zero
     @GestureState private var liveMagnification: CGFloat = 1
     @GestureState private var liveRotation: Angle = .zero
-    @State private var isPinchingCard = false
-    @State private var isRotatingCard = false
+    @State private var isTransformingCard = false
     @State private var lastCardTransformDate = Date.distantPast
     
     @State private var BrushList: [String] = ["Pen", "Marker", "Eraser"]
@@ -84,7 +83,6 @@ struct DynamicIslandTest: View {
                     .scaleEffect(effectivePostcardZoom)
                     .rotationEffect(effectivePostcardRotation)
                     .shadow(color: .black.opacity(0.16), radius: 13, y: 9)
-                    .simultaneousGesture(postcardZoomGesture, isEnabled: postcardMode)
                 } else {
                     Color(
                         red: 145.0 / 255.0,
@@ -398,7 +396,7 @@ struct DynamicIslandTest: View {
                 }
             }
             .coordinateSpace(name: "toolboxRows")
-            .simultaneousGesture(postcardRotationGesture, isEnabled: postcardMode)
+            .simultaneousGesture(postcardTransformGesture, isEnabled: postcardMode)
             .onPreferenceChange(ControlRowFramesKey.self) { controlRowFrames = $0 }
             .statusBarHidden(true)
             .sensoryFeedback(.selection, trigger: selectedControlRow) { oldValue, newValue in
@@ -617,39 +615,36 @@ struct DynamicIslandTest: View {
             : angle
     }
 
-    private var postcardZoomGesture: some Gesture {
+    private var postcardTransformGesture: some Gesture {
         MagnifyGesture()
+            .simultaneously(with: RotationGesture(minimumAngleDelta: .zero))
             .updating($liveMagnification) { value, gestureState, _ in
-                gestureState = value.magnification
+                if let magnification = value.first {
+                    gestureState = magnification.magnification
+                }
             }
-            .onChanged { _ in
-                lastCardTransformDate = Date()
-                guard !isPinchingCard else { return }
-                isPinchingCard = true
-                activeDrawingStroke = nil
-                cancelDrawingStartHaptic()
-            }
-            .onEnded { value in
-                postcardZoom = min(max(postcardZoom * value.magnification, 1), 4)
-                isPinchingCard = false
-            }
-    }
-
-    private var postcardRotationGesture: some Gesture {
-        RotationGesture(minimumAngleDelta: .zero)
             .updating($liveRotation) { value, gestureState, _ in
-                gestureState = value
+                if let rotation = value.second {
+                    gestureState = rotation
+                }
             }
-            .onChanged { _ in
+            .onChanged { value in
+                guard value.first != nil || value.second != nil else { return }
                 lastCardTransformDate = Date()
-                guard !isRotatingCard else { return }
-                isRotatingCard = true
-                activeDrawingStroke = nil
-                cancelDrawingStartHaptic()
+                if !isTransformingCard {
+                    isTransformingCard = true
+                    activeDrawingStroke = nil
+                    cancelDrawingStartHaptic()
+                }
             }
             .onEnded { value in
-                postcardRotation = snappedRotation(postcardRotation + value)
-                isRotatingCard = false
+                if let magnification = value.first {
+                    postcardZoom = min(max(postcardZoom * magnification.magnification, 1), 4)
+                }
+                if let rotation = value.second {
+                    postcardRotation = snappedRotation(postcardRotation + rotation)
+                }
+                isTransformingCard = false
             }
     }
 
