@@ -94,6 +94,8 @@ struct DynamicIslandTest: View {
                             .animation(.spring(response: 0.75, dampingFraction: 0.82), value: envelopeCenterY)
                             .animation(.spring(response: 0.75, dampingFraction: 0.82), value: envelopeRotation)
                             .allowsHitTesting(false)
+                            .zIndex(3)
+
                     }
 
                     PostcardArtworkView(
@@ -110,11 +112,33 @@ struct DynamicIslandTest: View {
                     .shadow(color: .black.opacity(0.16), radius: 13, y: 9)
                     .position(x: cardCenter.x + postcardDragOffset.width,
                               y: cardCenter.y + postcardFinishOffset + postcardDragOffset.height)
+                    .zIndex(2)
                     .contentShape(Rectangle())
                     .gesture(cardIntoEnvelopeGesture, isEnabled: isEnvelopePresented && !isCardInsideEnvelope)
                     .animation(.spring(response: 0.65, dampingFraction: 0.82), value: postcardFinishOffset)
                     .animation(.spring(response: 0.25, dampingFraction: 0.88), value: postcardDragOffset)
                     .animation(.spring(response: 0.55, dampingFraction: 0.82), value: isCardInsideEnvelope)
+
+                    if isEnvelopePresented && !isCardInsideEnvelope {
+                        HStack(spacing: 9) {
+                            AnimatedSquiggleLine()
+                                .frame(width: 34, height: 22)
+                            Text("DRAG IT IN")
+                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .tracking(1.2)
+                                .foregroundStyle(Color(red: 0.12, green: 0.28, blue: 0.53))
+                            AnimatedSquiggleLine()
+                                .frame(width: 34, height: 22)
+                                .scaleEffect(x: -1, y: 1)
+                        }
+                        .position(
+                            x: geo.size.width / 2,
+                            y: envelopeCenterY - envelopeWidth / 2 - 32
+                        )
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                        .zIndex(1)
+                    }
                 } else {
                     Color(
                         red: 145.0 / 255.0,
@@ -661,7 +685,7 @@ struct DynamicIslandTest: View {
         withAnimation(.spring(response: 0.65, dampingFraction: 0.82)) {
             postcardZoom = 1
             postcardRotation = .degrees(90)
-            postcardFinishOffset = -screenSize.height * 0.20
+            postcardFinishOffset = -screenSize.height * 0.24
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             guard isFinishingPostcard else { return }
@@ -1371,6 +1395,36 @@ private struct BrushStrokePreview: View {
                     )
                 }
                 .padding(8)
+            }
+        }
+    }
+}
+
+private struct AnimatedSquiggleLine: View {
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            let phase = timeline.date.timeIntervalSinceReferenceDate * 4
+
+            Canvas { context, size in
+                var path = Path()
+                for step in 0...24 {
+                    let progress = CGFloat(step) / 24
+                    let point = CGPoint(
+                        x: size.width * progress,
+                        y: size.height / 2 + sin(Double(progress) * .pi * 4 + phase) * size.height * 0.18
+                    )
+                    if step == 0 {
+                        path.move(to: point)
+                    } else {
+                        path.addLine(to: point)
+                    }
+                }
+
+                context.stroke(
+                    path,
+                    with: .color(Color(red: 0.12, green: 0.28, blue: 0.53).opacity(0.78)),
+                    style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
+                )
             }
         }
     }
