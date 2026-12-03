@@ -119,7 +119,7 @@ struct DynamicIslandTest: View {
                     .animation(.spring(response: 0.25, dampingFraction: 0.88), value: postcardDragOffset)
                     .animation(.spring(response: 0.55, dampingFraction: 0.82), value: isCardInsideEnvelope)
 
-                    if isEnvelopePresented && !isCardInsideEnvelope {
+                    if isEnvelopePresented && !isCardInsideEnvelope && !isCardOverlappingEnvelope {
                         HStack(spacing: 9) {
                             AnimatedSquiggleLine()
                                 .frame(width: 34, height: 22)
@@ -751,6 +751,33 @@ struct DynamicIslandTest: View {
             screen.midX + horizontalTravel
         )
         return CGSize(width: constrainedCenterX - screen.midX, height: translation.height)
+    }
+
+    private var isCardOverlappingEnvelope: Bool {
+        guard isEnvelopePresented else { return false }
+
+        let screen = CGRect(origin: .zero, size: postcardScreenSize)
+        let cardWidth = min(screen.width - 80, 310)
+        let cardHeight = cardWidth / 1.48
+        let envelopeWidth = min(screen.width - 12, 560)
+        let envelopeHeight = envelopeWidth / 1.7
+        let cardCenter = CGPoint(
+            x: screen.midX + postcardDragOffset.width,
+            y: screen.midY + postcardFinishOffset + postcardDragOffset.height
+        )
+        let cardBounds = CGRect(
+            x: cardCenter.x - cardHeight / 2,
+            y: cardCenter.y - cardWidth / 2,
+            width: cardHeight,
+            height: cardWidth
+        )
+        let envelopeBounds = CGRect(
+            x: screen.midX - envelopeHeight / 2,
+            y: envelopeDropCenterY - envelopeWidth / 2,
+            width: envelopeHeight,
+            height: envelopeWidth
+        )
+        return cardBounds.intersects(envelopeBounds)
     }
 
     private func updatePostcardDrawingBounds(cardCenter: CGPoint, width: CGFloat, height: CGFloat) {
