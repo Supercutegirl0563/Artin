@@ -74,7 +74,7 @@ struct DynamicIslandTest: View {
     var body: some View {
         
         GeometryReader { geo in
-            let cardWidth = min(geo.size.width - 56, 350)
+            let cardWidth = min(geo.size.width - 80, 310)
             let cardHeight = cardWidth / 1.48
             let cardCenter = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.5)
             let envelopeWidth = min(geo.size.width - 12, 560)
