@@ -700,14 +700,15 @@ struct DynamicIslandTest: View {
     private var cardIntoEnvelopeGesture: some Gesture {
         DragGesture(minimumDistance: 4)
             .onChanged { value in
-                postcardDragOffset = value.translation
+                postcardDragOffset = constrainedPostcardDragTranslation(value.translation)
             }
             .onEnded { value in
-                postcardDragOffset = value.translation
+                let translation = constrainedPostcardDragTranslation(value.translation)
+                postcardDragOffset = translation
                 let screen = CGRect(origin: .zero, size: postcardScreenSize)
                 let cardCenter = CGPoint(
-                    x: screen.midX + value.translation.width,
-                    y: screen.midY + postcardFinishOffset + value.translation.height
+                    x: screen.midX + translation.width,
+                    y: screen.midY + postcardFinishOffset + translation.height
                 )
                 let envelopeCenter = CGPoint(x: screen.midX, y: envelopeDropCenterY)
                 let hitWidth = min(screen.width - 12, 560) / 1.7 + screen.width * 0.35
@@ -727,6 +728,29 @@ struct DynamicIslandTest: View {
                     envelopeRotation = .zero
                 }
             }
+    }
+
+    private func constrainedPostcardDragTranslation(_ translation: CGSize) -> CGSize {
+        let screen = CGRect(origin: .zero, size: postcardScreenSize)
+        let cardWidth = min(screen.width - 80, 310)
+        let cardHeight = cardWidth / 1.48
+        let envelopeWidth = min(screen.width - 12, 560)
+        let envelopeHeight = envelopeWidth / 1.7
+        let proposedCenterY = screen.midY + postcardFinishOffset + translation.height
+        let envelopeHalfHeight = envelopeWidth / 2
+        let cardHalfHeight = cardWidth / 2
+        let isTouchingEnvelope = proposedCenterY + cardHalfHeight >= envelopeDropCenterY - envelopeHalfHeight
+            && proposedCenterY - cardHalfHeight <= envelopeDropCenterY + envelopeHalfHeight
+
+        guard isTouchingEnvelope else { return translation }
+
+        let horizontalTravel = max(0, (envelopeHeight - cardHeight) / 2)
+        let proposedCenterX = screen.midX + translation.width
+        let constrainedCenterX = min(
+            max(proposedCenterX, screen.midX - horizontalTravel),
+            screen.midX + horizontalTravel
+        )
+        return CGSize(width: constrainedCenterX - screen.midX, height: translation.height)
     }
 
     private func updatePostcardDrawingBounds(cardCenter: CGPoint, width: CGFloat, height: CGFloat) {
