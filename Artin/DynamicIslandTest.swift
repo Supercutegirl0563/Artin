@@ -74,6 +74,14 @@ struct DynamicIslandTest: View {
     @State private var isAddressEditingDone = false
     @State private var addressStrokes: [DrawingStroke] = []
     @State private var activeAddressStroke: DrawingStroke?
+    @State private var isStampingEnvelope = false
+    @State private var stampImpressions: [EnvelopeStampPlacement] = []
+    @State private var dustBursts: [StampDustPlacement] = []
+    @State private var isStampToolVisible = false
+    @State private var isStampToolPressed = false
+    @State private var stampToolPosition = CGPoint.zero
+    @State private var stampContactPoint = CGPoint.zero
+    @State private var stampImpactTick = 0
     
     var body: some View {
         
@@ -106,20 +114,62 @@ struct DynamicIslandTest: View {
                             .allowsHitTesting(false)
                             .zIndex(3)
 
-                        if isAddressZoomed {
+                        if isAddressZoomed || isStampingEnvelope {
                             Canvas { context, size in
-                                context.clip(to: Path(addressDrawingViewport(in: size)))
+                                context.clip(to: Path(CGRect(origin: .zero, size: size)))
                                 for stroke in addressStrokes {
-                                    render(stroke, in: &context)
+                                    render(addressStrokeOnEnvelope(stroke, envelopeSize: size), in: &context)
                                 }
                                 if let activeAddressStroke {
-                                    render(activeAddressStroke, in: &context)
+                                    render(addressStrokeOnEnvelope(activeAddressStroke, envelopeSize: size), in: &context)
                                 }
                             }
-                            .frame(width: geo.size.width, height: geo.size.height)
-                            .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                            .frame(width: envelopeWidth, height: envelopeHeight)
+                            .scaleEffect(isAddressZoomed ? addressZoomScale : 1)
+                            .position(
+                                x: geo.size.width / 2 - (isAddressZoomed ? envelopeWidth * 0.06 * addressZoomScale : 0),
+                                y: envelopeCenterY
+                            )
                             .allowsHitTesting(false)
                             .zIndex(4)
+                        }
+
+                        if isStampingEnvelope {
+                            ForEach(stampImpressions) { impression in
+                                PostalStampImprint()
+                                    .position(impression.center)
+                                    .zIndex(5)
+                            }
+
+                            if stampImpressions.isEmpty && !isStampToolVisible {
+                                Text("TAP ENVELOPE TO STAMP")
+                                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                                    .tracking(1.1)
+                                    .foregroundStyle(Color(red: 0.12, green: 0.28, blue: 0.53))
+                                    .position(x: geo.size.width / 2, y: envelopeCenterY - envelopeHeight / 2 - 30)
+                                    .zIndex(6)
+                            }
+
+                            if isStampToolVisible {
+                                Image("Stamp")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 130, height: 116)
+                                    .scaleEffect(isStampToolPressed ? 0.94 : 1, anchor: .bottom)
+                                    .position(stampToolPosition)
+                                    .animation(.easeIn(duration: 0.16), value: stampToolPosition)
+                                    .animation(.spring(response: 0.12, dampingFraction: 0.5), value: isStampToolPressed)
+                                    .transition(.opacity)
+                                    .allowsHitTesting(false)
+                                    .zIndex(7)
+                            }
+
+                            ForEach(dustBursts) { burst in
+                                StampDustBurst(startedAt: burst.startedAt)
+                                    .position(burst.center)
+                                    .allowsHitTesting(false)
+                                    .zIndex(8)
+                            }
                         }
 
                     }
@@ -519,6 +569,7 @@ struct DynamicIslandTest: View {
                 return newSnap != nil && newSnap != oldSnap
             }
             .sensoryFeedback(.impact(weight: .light), trigger: drawingStartHapticTick)
+            .sensoryFeedback(.impact(weight: .heavy), trigger: stampImpactTick)
             .simultaneousGesture(
                 TapGesture().onEnded {
                     registerToolboxTap()
@@ -535,6 +586,10 @@ struct DynamicIslandTest: View {
             .simultaneousGesture(
                 addressDrawingGesture,
                 isEnabled: postcardMode && isAddressZoomed && !isAddressEditingDone && !isExpanded
+            )
+            .simultaneousGesture(
+                stampEnvelopeGesture,
+                isEnabled: postcardMode && isStampingEnvelope && !isStampToolVisible
             )
             .simultaneousGesture(
                 DragGesture(minimumDistance: 8, coordinateSpace: .named("toolboxRows"))
@@ -778,6 +833,84 @@ struct DynamicIslandTest: View {
         withAnimation(.easeOut(duration: 0.2)) {
             isExpanded = false
             isAddressEditingDone = true
+            isAddressZoomed = false
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) {
+            guard isAddressEditingDone else { return }
+            isStampingEnvelope = true
+        }
+    }
+
+    private func addressStrokeOnEnvelope(_ stroke: DrawingStroke, envelopeSize: CGSize) -> DrawingStroke {
+        let scale: CGFloat = isAddressZoomed ? 1.5 : 1
+        let centerX = postcardScreenSize.width / 2 - (isAddressZoomed ? envelopeSize.width * 0.06 * scale : 0)
+        let centerY = envelopeCenterY
+        let points = stroke.points.map { point in
+            CGPoint(
+                x: (point.x - centerX) / scale + envelopeSize.width / 2,
+                y: (point.y - centerY) / scale + envelopeSize.height / 2
+            )
+        }
+        return DrawingStroke(points: points, color: stroke.color, lineWidth: stroke.lineWidth / scale, opacity: stroke.opacity)
+    }
+
+    private var stampEnvelopeGesture: some Gesture {
+        SpatialTapGesture(coordinateSpace: .local)
+            .onEnded { value in
+                stampEnvelope(at: value.location)
+            }
+    }
+
+    private func stampEnvelope(at point: CGPoint) {
+        guard isStampingEnvelope, !isStampToolVisible else { return }
+        let width = min(postcardScreenSize.width - 12, 560)
+        let height = width / 1.7
+        let envelopeBounds = CGRect(
+            x: postcardScreenSize.width / 2 - width / 2,
+            y: envelopeCenterY - height / 2,
+            width: width,
+            height: height
+        )
+        guard envelopeBounds.contains(point) else { return }
+        let safeBounds = envelopeBounds.inset(by: UIEdgeInsets(top: 42, left: 40, bottom: 70, right: 40))
+        let contact = CGPoint(
+            x: min(max(point.x, safeBounds.minX), safeBounds.maxX),
+            y: min(max(point.y, safeBounds.minY), safeBounds.maxY)
+        )
+
+        stampContactPoint = contact
+        stampToolPosition = CGPoint(x: contact.x, y: -90)
+        isStampToolPressed = false
+        isStampToolVisible = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+            withAnimation(.easeIn(duration: 0.32)) {
+                stampToolPosition = CGPoint(x: contact.x, y: contact.y - 20)
+            }
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) {
+            guard isStampingEnvelope else { return }
+            withAnimation(.spring(response: 0.12, dampingFraction: 0.48)) {
+                isStampToolPressed = true
+                stampToolPosition = CGPoint(x: stampContactPoint.x, y: stampContactPoint.y - 20)
+            }
+            stampImpressions.append(EnvelopeStampPlacement(center: stampContactPoint))
+            dustBursts.append(StampDustPlacement(center: stampContactPoint, startedAt: Date()))
+            stampImpactTick += 1
+            let burstID = dustBursts.last?.id
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    isStampToolPressed = false
+                    stampToolPosition = CGPoint(x: stampContactPoint.x, y: -90)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                    isStampToolVisible = false
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
+                dustBursts.removeAll { $0.id == burstID }
+            }
         }
     }
 
@@ -1587,6 +1720,55 @@ private struct AnimatedSquiggleLine: View {
                 )
             }
         }
+    }
+}
+
+private struct EnvelopeStampPlacement: Identifiable {
+    let id = UUID()
+    let center: CGPoint
+}
+
+private struct StampDustPlacement: Identifiable {
+    let id = UUID()
+    let center: CGPoint
+    let startedAt: Date
+}
+
+private struct PostalStampImprint: View {
+    var body: some View {
+        Image("Artin Stamp")
+            .resizable()
+            .scaledToFit()
+            .frame(width: 78, height: 78)
+            .opacity(0.88)
+        .rotationEffect(.degrees(-4))
+        .allowsHitTesting(false)
+    }
+}
+
+private struct StampDustBurst: View {
+    let startedAt: Date
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            let progress = min(max(timeline.date.timeIntervalSince(startedAt) / 0.48, 0), 1)
+            Canvas { context, size in
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                for particle in 0..<12 {
+                    let angle = Double(particle) * (.pi * 2 / 12)
+                    let distance = 8 + CGFloat(progress) * CGFloat(18 + (particle % 4) * 3)
+                    let point = CGPoint(
+                        x: center.x + CGFloat(cos(angle)) * distance,
+                        y: center.y + CGFloat(sin(angle)) * distance
+                    )
+                    let diameter = CGFloat(2 + particle % 3) * (1 - CGFloat(progress) * 0.45)
+                    let rect = CGRect(x: point.x - diameter / 2, y: point.y - diameter / 2, width: diameter, height: diameter)
+                    context.fill(Path(ellipseIn: rect), with: .color(Color(red: 0.76, green: 0.68, blue: 0.52).opacity(1 - progress)))
+                }
+            }
+            .frame(width: 70, height: 70)
+        }
+        .allowsHitTesting(false)
     }
 }
 
