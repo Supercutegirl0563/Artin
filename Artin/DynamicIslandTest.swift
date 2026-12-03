@@ -70,6 +70,10 @@ struct DynamicIslandTest: View {
     @State private var envelopeRotation: Angle = .degrees(90)
     @State private var postcardScreenSize: CGSize = .zero
     @State private var envelopeDropCenterY: CGFloat = 0
+    @State private var isAddressZoomed = false
+    @State private var isAddressEditingDone = false
+    @State private var addressStrokes: [DrawingStroke] = []
+    @State private var activeAddressStroke: DrawingStroke?
     
     var body: some View {
         
@@ -79,6 +83,7 @@ struct DynamicIslandTest: View {
             let cardCenter = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.5)
             let envelopeWidth = min(geo.size.width - 12, 560)
             let envelopeHeight = envelopeWidth / 1.7
+            let addressZoomScale: CGFloat = 1.5
 
             ZStack {
                 if postcardMode {
@@ -90,11 +95,32 @@ struct DynamicIslandTest: View {
                             .frame(width: envelopeWidth, height: envelopeHeight)
                             .shadow(color: .black.opacity(0.2), radius: 18, y: 11)
                             .rotationEffect(envelopeRotation)
-                            .position(x: geo.size.width / 2, y: envelopeCenterY)
+                            .scaleEffect(isAddressZoomed ? addressZoomScale : 1)
+                            .position(
+                                x: geo.size.width / 2 - (isAddressZoomed ? envelopeWidth * 0.06 * addressZoomScale : 0),
+                                y: envelopeCenterY
+                            )
                             .animation(.spring(response: 0.75, dampingFraction: 0.82), value: envelopeCenterY)
                             .animation(.spring(response: 0.75, dampingFraction: 0.82), value: envelopeRotation)
+                            .animation(.spring(response: 0.8, dampingFraction: 0.86), value: isAddressZoomed)
                             .allowsHitTesting(false)
                             .zIndex(3)
+
+                        if isAddressZoomed {
+                            Canvas { context, size in
+                                context.clip(to: Path(addressDrawingViewport(in: size)))
+                                for stroke in addressStrokes {
+                                    render(stroke, in: &context)
+                                }
+                                if let activeAddressStroke {
+                                    render(activeAddressStroke, in: &context)
+                                }
+                            }
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                            .allowsHitTesting(false)
+                            .zIndex(4)
+                        }
 
                     }
 
@@ -453,12 +479,17 @@ struct DynamicIslandTest: View {
                         x: rect.midX,
                         y: (rect.minY - 2) + padding + height / 2
                     )
-                    .allowsHitTesting(!isFinishingPostcard)
+                    .allowsHitTesting(isToolboxInteractive)
+                    .zIndex(10)
                 }
 
-                if postcardMode && !isFinishingPostcard {
+                if postcardMode && (!isFinishingPostcard || (isAddressZoomed && !isAddressEditingDone)) {
                     Button {
-                        finishPostcard(screenSize: geo.size, envelopeTargetY: geo.size.height * 0.76, envelopeWidth: envelopeWidth)
+                        if isAddressZoomed {
+                            finishAddressEditing()
+                        } else {
+                            finishPostcard(screenSize: geo.size, envelopeTargetY: geo.size.height * 0.76, envelopeWidth: envelopeWidth)
+                        }
                     } label: {
                         Image(systemName: "checkmark")
                             .font(.system(size: 18, weight: .bold))
@@ -502,9 +533,13 @@ struct DynamicIslandTest: View {
                     isEnabled: !isExpanded && !isFinishingPostcard
                 )
             .simultaneousGesture(
+                addressDrawingGesture,
+                isEnabled: postcardMode && isAddressZoomed && !isAddressEditingDone && !isExpanded
+            )
+            .simultaneousGesture(
                 DragGesture(minimumDistance: 8, coordinateSpace: .named("toolboxRows"))
                     .onChanged { value in
-                        guard isExpanded, !isFinishingPostcard else { return }
+                        guard isExpanded, isToolboxInteractive else { return }
 
                         let translation = value.translation
                         let deltaX = translation.width - previousDragTranslation.width
@@ -620,7 +655,7 @@ struct DynamicIslandTest: View {
     }
     
     private func registerToolboxTap() {
-        guard !isFinishingPostcard else { return }
+        guard isToolboxInteractive else { return }
         let now = Date()
         if let lastToolboxTapDate,
            now.timeIntervalSince(lastToolboxTapDate) <= 0.5 {
@@ -727,6 +762,80 @@ struct DynamicIslandTest: View {
                     envelopeCenterY = screen.midY
                     envelopeRotation = .zero
                 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                    guard isCardInsideEnvelope, !isAddressEditingDone else { return }
+                    withAnimation(.spring(response: 0.8, dampingFraction: 0.86)) {
+                        isAddressZoomed = true
+                    }
+                }
+            }
+    }
+
+    private func finishAddressEditing() {
+        guard isAddressZoomed, !isAddressEditingDone else { return }
+        cancelDrawingStartHaptic()
+        activeAddressStroke = nil
+        withAnimation(.easeOut(duration: 0.2)) {
+            isExpanded = false
+            isAddressEditingDone = true
+        }
+    }
+
+    private var isToolboxInteractive: Bool {
+        !isFinishingPostcard || (isAddressZoomed && !isAddressEditingDone)
+    }
+
+    private func addressDrawingViewport(in size: CGSize) -> CGRect {
+        let envelopeWidth = min(size.width - 12, 560)
+        let zoomedHeight = (envelopeWidth / 1.7) * 1.5
+        let minY = max(0, (size.height - zoomedHeight) / 2)
+        let maxY = min(size.height, (size.height + zoomedHeight) / 2)
+        return CGRect(x: 0, y: minY, width: size.width, height: maxY - minY)
+    }
+
+    private var addressDrawingGesture: some Gesture {
+        LongPressGesture(minimumDuration: 0.4, maximumDistance: 20)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
+            .onChanged { value in
+                guard isAddressZoomed, !isAddressEditingDone, !isExpanded else { return }
+                if case .first(true) = value {
+                    scheduleDrawingStartHaptic()
+                    return
+                }
+                if case .first(false) = value {
+                    cancelDrawingStartHaptic()
+                    return
+                }
+                guard case .second(true, let drag?) = value,
+                      addressDrawingViewport(in: postcardScreenSize).contains(drag.startLocation) else { return }
+
+                if activeAddressStroke == nil {
+                    activeAddressStroke = DrawingStroke(
+                        points: [drag.startLocation],
+                        color: selectedBrushColor,
+                        lineWidth: CGFloat(BrushThickeness),
+                        opacity: BrushOpacity
+                    )
+                }
+
+                guard var stroke = activeAddressStroke else { return }
+                if stroke.points.last != drag.location {
+                    stroke.points.append(drag.location)
+                    activeAddressStroke = stroke
+                }
+            }
+            .onEnded { value in
+                cancelDrawingStartHaptic()
+                defer { activeAddressStroke = nil }
+                guard isAddressZoomed, !isAddressEditingDone, !isExpanded,
+                      case .second(true, let drag?) = value,
+                      addressDrawingViewport(in: postcardScreenSize).contains(drag.startLocation),
+                      var stroke = activeAddressStroke else { return }
+
+                if stroke.points.last != drag.location {
+                    stroke.points.append(drag.location)
+                }
+                addressStrokes.append(stroke)
             }
     }
 
