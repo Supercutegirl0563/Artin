@@ -879,12 +879,12 @@ struct DynamicIslandTest: View {
         )
 
         stampContactPoint = contact
-        stampToolPosition = CGPoint(x: contact.x, y: -90)
+        stampToolPosition = CGPoint(x: contact.x, y: contact.y - 42)
         isStampToolPressed = false
         isStampToolVisible = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
             withAnimation(.easeIn(duration: 0.32)) {
-                stampToolPosition = CGPoint(x: contact.x, y: contact.y - 20)
+                stampToolPosition = contact
             }
         }
 
@@ -892,7 +892,7 @@ struct DynamicIslandTest: View {
             guard isStampingEnvelope else { return }
             withAnimation(.spring(response: 0.12, dampingFraction: 0.48)) {
                 isStampToolPressed = true
-                stampToolPosition = CGPoint(x: stampContactPoint.x, y: stampContactPoint.y - 20)
+                stampToolPosition = stampContactPoint
             }
             stampImpressions.append(EnvelopeStampPlacement(center: stampContactPoint))
             dustBursts.append(StampDustPlacement(center: stampContactPoint, startedAt: Date()))
@@ -902,7 +902,7 @@ struct DynamicIslandTest: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
                 withAnimation(.easeOut(duration: 0.18)) {
                     isStampToolPressed = false
-                    stampToolPosition = CGPoint(x: stampContactPoint.x, y: -90)
+                    stampToolPosition = CGPoint(x: stampContactPoint.x, y: stampContactPoint.y - 42)
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                     isStampToolVisible = false
