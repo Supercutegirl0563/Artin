@@ -154,7 +154,7 @@ struct DynamicIslandTest: View {
                                 Image("Stamp")
                                     .resizable()
                                     .scaledToFit()
-                                    .frame(width: 130, height: 116)
+                                    .frame(width: 190, height: 170)
                                     .scaleEffect(isStampToolPressed ? 0.94 : 1, anchor: .bottom)
                                     .position(stampToolPosition)
                                     .animation(.easeIn(duration: 0.16), value: stampToolPosition)
