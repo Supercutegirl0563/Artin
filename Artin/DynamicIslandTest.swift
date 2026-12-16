@@ -75,6 +75,7 @@ struct DynamicIslandTest: View {
     @State private var isAddressZoomed = false
     @State private var isAddressEditingDone = false
     @State private var addressStrokes: [DrawingStroke] = []
+    @State private var redoAddressStrokes: [DrawingStroke] = []
     @State private var activeAddressStroke: DrawingStroke?
     @State private var isStampingEnvelope = false
     @State private var stampImpressions: [EnvelopeStampPlacement] = []
@@ -255,11 +256,12 @@ struct DynamicIslandTest: View {
                     
                     let lineWidth: CGFloat = 6
                     let padding: CGFloat = 1
-                    let statusExtension: CGFloat = undoRedoStatus == nil ? 0 : 56
+                    let displayedUndoRedoStatus = isExpanded ? nil : undoRedoStatus
+                    let statusExtension: CGFloat = displayedUndoRedoStatus == nil ? 0 : 56
                     
                     let width = rect.width + padding * 2 + (isExpanded ? 220 : 0) + statusExtension
                     let height = rect.height + padding * 2 + (isExpanded ? 340 : 0)
-                    let statusCenterOffset = undoRedoStatus.map { $0.isUndo ? -statusExtension / 2 : statusExtension / 2 } ?? 0
+                    let statusCenterOffset = displayedUndoRedoStatus.map { $0.isUndo ? -statusExtension / 2 : statusExtension / 2 } ?? 0
                     
                     let ringColor = Color.white.opacity(0.2)
                     
@@ -528,7 +530,7 @@ struct DynamicIslandTest: View {
                             .spring(response: 0.4, dampingFraction: 0.7),
                             value: isExpanded
                         )
-                    if let undoRedoStatus {
+                    if let undoRedoStatus = displayedUndoRedoStatus {
                         Color.clear
                             .frame(width: width, height: height)
                             .overlay(alignment: undoRedoStatus.isUndo ? .leading : .trailing) {
@@ -992,6 +994,7 @@ struct DynamicIslandTest: View {
                     stroke.points.append(point)
                 }
                 addressStrokes.append(stroke)
+                redoAddressStrokes.removeAll()
             }
     }
 
@@ -1152,8 +1155,19 @@ struct DynamicIslandTest: View {
     }
 
     private func undoLastStroke() {
+        guard !isExpanded else { return }
         guard Date().timeIntervalSince(lastCardTransformDate) > 0.35 else {
             showUndoRedoStatus(.nothingToUndo)
+            return
+        }
+        if isFinishingPostcard && !isAddressEditingDone {
+            guard let stroke = addressStrokes.popLast() else {
+                showUndoRedoStatus(.nothingToUndo)
+                return
+            }
+            redoAddressStrokes.append(stroke)
+            activeAddressStroke = nil
+            showUndoRedoStatus(.undone)
             return
         }
         guard let stroke = drawingStrokes.popLast() else {
@@ -1166,8 +1180,19 @@ struct DynamicIslandTest: View {
     }
 
     private func redoLastStroke() {
+        guard !isExpanded else { return }
         guard Date().timeIntervalSince(lastCardTransformDate) > 0.35 else {
             showUndoRedoStatus(.nothingToRedo)
+            return
+        }
+        if isFinishingPostcard && !isAddressEditingDone {
+            guard let stroke = redoAddressStrokes.popLast() else {
+                showUndoRedoStatus(.nothingToRedo)
+                return
+            }
+            addressStrokes.append(stroke)
+            activeAddressStroke = nil
+            showUndoRedoStatus(.redone)
             return
         }
         guard let stroke = redoStrokes.popLast() else {
