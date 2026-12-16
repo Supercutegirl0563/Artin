@@ -58,6 +58,8 @@ struct DynamicIslandTest: View {
     @State private var drawingStartHapticTick = 0
     @State private var drawingHoldHapticTask: Task<Void, Never>?
     @State private var didPlayDrawingHapticForCurrentHold = false
+    @State private var undoRedoStatus: UndoRedoStatus?
+    @State private var undoRedoStatusTask: Task<Void, Never>?
     @State private var toolboxTapCount = 0
     @State private var lastToolboxTapDate: Date?
     @State private var pendingCustomColorTap: Task<Void, Never>?
@@ -114,14 +116,14 @@ struct DynamicIslandTest: View {
                             .allowsHitTesting(false)
                             .zIndex(3)
 
-                        if isAddressZoomed || isStampingEnvelope {
+                        if isAddressZoomed || isAddressEditingDone || isStampingEnvelope {
                             Canvas { context, size in
                                 context.clip(to: Path(CGRect(origin: .zero, size: size)))
                                 for stroke in addressStrokes {
-                                    render(addressStrokeOnEnvelope(stroke, envelopeSize: size), in: &context)
+                                    render(stroke, in: &context)
                                 }
                                 if let activeAddressStroke {
-                                    render(addressStrokeOnEnvelope(activeAddressStroke, envelopeSize: size), in: &context)
+                                    render(activeAddressStroke, in: &context)
                                 }
                             }
                             .frame(width: envelopeWidth, height: envelopeHeight)
@@ -253,9 +255,11 @@ struct DynamicIslandTest: View {
                     
                     let lineWidth: CGFloat = 6
                     let padding: CGFloat = 1
+                    let statusExtension: CGFloat = undoRedoStatus == nil ? 0 : 56
                     
-                    let width = rect.width + padding * 2 + (isExpanded ? 220 : 0)
+                    let width = rect.width + padding * 2 + (isExpanded ? 220 : 0) + statusExtension
                     let height = rect.height + padding * 2 + (isExpanded ? 340 : 0)
+                    let statusCenterOffset = undoRedoStatus.map { $0.isUndo ? -statusExtension / 2 : statusExtension / 2 } ?? 0
                     
                     let ringColor = Color.white.opacity(0.2)
                     
@@ -524,13 +528,28 @@ struct DynamicIslandTest: View {
                             .spring(response: 0.4, dampingFraction: 0.7),
                             value: isExpanded
                         )
+                    if let undoRedoStatus {
+                        Color.clear
+                            .frame(width: width, height: height)
+                            .overlay(alignment: undoRedoStatus.isUndo ? .leading : .trailing) {
+                                Image(systemName: undoRedoStatus.systemImage)
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 32, height: 32)
+                                    .padding(.horizontal, 12)
+                            }
+                            .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                            .allowsHitTesting(false)
+                            .zIndex(12)
+                    }
                     }
                     .position(
-                        x: rect.midX,
+                        x: rect.midX + statusCenterOffset,
                         y: (rect.minY - 2) + padding + height / 2
                     )
                     .allowsHitTesting(isToolboxInteractive)
                     .zIndex(10)
+                    .animation(.spring(response: 0.28, dampingFraction: 0.82), value: undoRedoStatus)
                 }
 
                 if postcardMode && (!isFinishingPostcard || (isAddressZoomed && !isAddressEditingDone)) {
@@ -589,7 +608,7 @@ struct DynamicIslandTest: View {
             )
             .simultaneousGesture(
                 stampEnvelopeGesture,
-                isEnabled: postcardMode && isStampingEnvelope && !isStampToolVisible
+                isEnabled: postcardMode && isStampingEnvelope && stampImpressions.isEmpty && !isStampToolVisible
             )
             .simultaneousGesture(
                 DragGesture(minimumDistance: 8, coordinateSpace: .named("toolboxRows"))
@@ -841,17 +860,15 @@ struct DynamicIslandTest: View {
         }
     }
 
-    private func addressStrokeOnEnvelope(_ stroke: DrawingStroke, envelopeSize: CGSize) -> DrawingStroke {
+    private func addressPointOnEnvelope(_ point: CGPoint) -> CGPoint {
         let scale: CGFloat = isAddressZoomed ? 1.5 : 1
-        let centerX = postcardScreenSize.width / 2 - (isAddressZoomed ? envelopeSize.width * 0.06 * scale : 0)
+        let envelopeWidth = min(postcardScreenSize.width - 12, 560)
+        let centerX = postcardScreenSize.width / 2 - (isAddressZoomed ? envelopeWidth * 0.06 * scale : 0)
         let centerY = envelopeCenterY
-        let points = stroke.points.map { point in
-            CGPoint(
-                x: (point.x - centerX) / scale + envelopeSize.width / 2,
-                y: (point.y - centerY) / scale + envelopeSize.height / 2
-            )
-        }
-        return DrawingStroke(points: points, color: stroke.color, lineWidth: stroke.lineWidth / scale, opacity: stroke.opacity)
+        return CGPoint(
+            x: (point.x - centerX) / scale + envelopeWidth / 2,
+            y: (point.y - centerY) / scale + (envelopeWidth / 1.7) / 2
+        )
     }
 
     private var stampEnvelopeGesture: some Gesture {
@@ -862,7 +879,7 @@ struct DynamicIslandTest: View {
     }
 
     private func stampEnvelope(at point: CGPoint) {
-        guard isStampingEnvelope, !isStampToolVisible else { return }
+        guard isStampingEnvelope, stampImpressions.isEmpty, !isStampToolVisible else { return }
         let width = min(postcardScreenSize.width - 12, 560)
         let height = width / 1.7
         let envelopeBounds = CGRect(
@@ -944,16 +961,17 @@ struct DynamicIslandTest: View {
 
                 if activeAddressStroke == nil {
                     activeAddressStroke = DrawingStroke(
-                        points: [drag.startLocation],
+                        points: [addressPointOnEnvelope(drag.startLocation)],
                         color: selectedBrushColor,
-                        lineWidth: CGFloat(BrushThickeness),
+                        lineWidth: CGFloat(BrushThickeness) / 1.5,
                         opacity: BrushOpacity
                     )
                 }
 
                 guard var stroke = activeAddressStroke else { return }
-                if stroke.points.last != drag.location {
-                    stroke.points.append(drag.location)
+                let point = addressPointOnEnvelope(drag.location)
+                if stroke.points.last != point {
+                    stroke.points.append(point)
                     activeAddressStroke = stroke
                 }
             }
@@ -965,8 +983,9 @@ struct DynamicIslandTest: View {
                       addressDrawingViewport(in: postcardScreenSize).contains(drag.startLocation),
                       var stroke = activeAddressStroke else { return }
 
-                if stroke.points.last != drag.location {
-                    stroke.points.append(drag.location)
+                let point = addressPointOnEnvelope(drag.location)
+                if stroke.points.last != point {
+                    stroke.points.append(point)
                 }
                 addressStrokes.append(stroke)
             }
@@ -1129,17 +1148,50 @@ struct DynamicIslandTest: View {
     }
 
     private func undoLastStroke() {
-        guard Date().timeIntervalSince(lastCardTransformDate) > 0.35,
-              let stroke = drawingStrokes.popLast() else { return }
+        guard Date().timeIntervalSince(lastCardTransformDate) > 0.35 else {
+            showUndoRedoStatus(.nothingToUndo)
+            return
+        }
+        guard let stroke = drawingStrokes.popLast() else {
+            showUndoRedoStatus(.nothingToUndo)
+            return
+        }
         redoStrokes.append(stroke)
         activeDrawingStroke = nil
+        showUndoRedoStatus(.undone)
     }
 
     private func redoLastStroke() {
-        guard Date().timeIntervalSince(lastCardTransformDate) > 0.35,
-              let stroke = redoStrokes.popLast() else { return }
+        guard Date().timeIntervalSince(lastCardTransformDate) > 0.35 else {
+            showUndoRedoStatus(.nothingToRedo)
+            return
+        }
+        guard let stroke = redoStrokes.popLast() else {
+            showUndoRedoStatus(.nothingToRedo)
+            return
+        }
         drawingStrokes.append(stroke)
         activeDrawingStroke = nil
+        showUndoRedoStatus(.redone)
+    }
+
+    private func showUndoRedoStatus(_ status: UndoRedoStatus) {
+        undoRedoStatusTask?.cancel()
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.82)) {
+            undoRedoStatus = status
+        }
+        undoRedoStatusTask = Task { @MainActor in
+            do {
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) {
+                undoRedoStatus = nil
+            }
+            undoRedoStatusTask = nil
+        }
     }
 
     private var holdToDrawGesture: some Gesture {
@@ -1719,6 +1771,27 @@ private struct AnimatedSquiggleLine: View {
                     style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
                 )
             }
+        }
+    }
+}
+
+private enum UndoRedoStatus: Equatable {
+    case undone
+    case redone
+    case nothingToUndo
+    case nothingToRedo
+
+    var systemImage: String {
+        switch self {
+        case .undone, .nothingToUndo: "arrow.uturn.backward"
+        case .redone, .nothingToRedo: "arrow.uturn.forward"
+        }
+    }
+
+    var isUndo: Bool {
+        switch self {
+        case .undone, .nothingToUndo: true
+        case .redone, .nothingToRedo: false
         }
     }
 }
