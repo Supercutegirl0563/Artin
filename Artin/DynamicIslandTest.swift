@@ -532,11 +532,15 @@ struct DynamicIslandTest: View {
                         Color.clear
                             .frame(width: width, height: height)
                             .overlay(alignment: undoRedoStatus.isUndo ? .leading : .trailing) {
-                                Image(systemName: undoRedoStatus.systemImage)
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 32, height: 32)
-                                    .padding(.horizontal, 12)
+                                VStack(spacing: 0) {
+                                    Image(systemName: undoRedoStatus.systemImage)
+                                        .font(.system(size: 15, weight: .semibold))
+                                    Text(undoRedoStatus.isUndo ? "Undo" : "Redo")
+                                        .font(.system(size: 8, weight: .semibold, design: .rounded))
+                                }
+                                .foregroundStyle(.white)
+                                .frame(width: 40, height: 30)
+                                    .padding(.horizontal, 8)
                             }
                             .transition(.opacity.combined(with: .scale(scale: 0.9)))
                             .allowsHitTesting(false)
@@ -1780,6 +1784,10 @@ private enum UndoRedoStatus: Equatable {
     case redone
     case nothingToUndo
     case nothingToRedo
+
+    var title: String {
+        isUndo ? "Undo" : "Redo"
+    }
 
     var systemImage: String {
         switch self {
