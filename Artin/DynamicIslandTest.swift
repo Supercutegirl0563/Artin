@@ -256,7 +256,7 @@ struct DynamicIslandTest: View {
                     
                     let lineWidth: CGFloat = 6
                     let padding: CGFloat = 1
-                    let displayedUndoRedoStatus = isExpanded ? nil : undoRedoStatus
+                    let displayedUndoRedoStatus = isExpanded || !isToolboxInteractive ? nil : undoRedoStatus
                     let statusExtension: CGFloat = displayedUndoRedoStatus == nil ? 0 : 56
                     
                     let width = rect.width + padding * 2 + (isExpanded ? 220 : 0) + statusExtension
@@ -575,7 +575,7 @@ struct DynamicIslandTest: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Done")
-                    .position(x: geo.size.width - 34, y: geo.safeAreaInsets.top + 36)
+                    .position(x: geo.size.width - 46, y: geo.safeAreaInsets.top + 72)
                     .zIndex(5)
                 }
             }
@@ -1205,6 +1205,7 @@ struct DynamicIslandTest: View {
     }
 
     private func showUndoRedoStatus(_ status: UndoRedoStatus) {
+        guard isToolboxInteractive, !isExpanded else { return }
         undoRedoStatusTask?.cancel()
         withAnimation(.spring(response: 0.25, dampingFraction: 0.82)) {
             undoRedoStatus = status
