@@ -74,6 +74,7 @@ struct DynamicIslandTest: View {
     @State private var envelopeDropCenterY: CGFloat = 0
     @State private var isAddressZoomed = false
     @State private var isAddressEditingDone = false
+    @State private var isPostcardComplete = false
     @State private var addressStrokes: [DrawingStroke] = []
     @State private var redoAddressStrokes: [DrawingStroke] = []
     @State private var activeAddressStroke: DrawingStroke?
@@ -236,6 +237,61 @@ struct DynamicIslandTest: View {
                     }
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
+                }
+
+                if isPostcardComplete {
+                    Color.clear
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .overlay(alignment: .bottom) {
+                            VStack(spacing: 12) {
+                                Text("Your postcard is ready")
+                                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                                    .foregroundStyle(Color(red: 0.15, green: 0.18, blue: 0.22))
+                                    .padding(.bottom, 2)
+
+                                Button(action: {}) {
+                                    Label("Share postcard", systemImage: "square.and.arrow.up")
+                                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(.white)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 48)
+                                        .background(Color.blue, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+
+                                Button(action: {}) {
+                                    Label("Save to Journal", systemImage: "book.closed")
+                                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(Color(red: 0.15, green: 0.18, blue: 0.22))
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 48)
+                                        .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+
+                                Button(action: {}) {
+                                    Label("Make another", systemImage: "plus")
+                                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(Color(red: 0.15, green: 0.18, blue: 0.22))
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 44)
+                                        .background(.white.opacity(0.5), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(18)
+                            .frame(maxWidth: 360)
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                    .stroke(.white.opacity(0.75), lineWidth: 1)
+                            }
+                            .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+                            .padding(.horizontal, 18)
+                            .padding(.bottom, max(geo.safeAreaInsets.bottom, 16) + 18)
+                        }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .zIndex(9)
                 }
 
                 if postcardMode {
@@ -929,6 +985,9 @@ struct DynamicIslandTest: View {
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                     isStampToolVisible = false
+                    withAnimation(.spring(response: 0.55, dampingFraction: 0.86)) {
+                        isPostcardComplete = true
+                    }
                 }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
