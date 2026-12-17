@@ -8,6 +8,9 @@
 
 import SwiftUI
 import UIKit
+import Photos
+import LinkPresentation
+import UniformTypeIdentifiers
 import NotchMyProblem
 
 struct DynamicIslandTest: View {
@@ -75,6 +78,9 @@ struct DynamicIslandTest: View {
     @State private var isAddressZoomed = false
     @State private var isAddressEditingDone = false
     @State private var isPostcardComplete = false
+    @State private var isShareSheetPresented = false
+    @State private var letterShareImage: UIImage?
+    @State private var envelopeShareImage: UIImage?
     @State private var addressStrokes: [DrawingStroke] = []
     @State private var redoAddressStrokes: [DrawingStroke] = []
     @State private var activeAddressStroke: DrawingStroke?
@@ -249,7 +255,7 @@ struct DynamicIslandTest: View {
                                     .foregroundStyle(Color(red: 0.15, green: 0.18, blue: 0.22))
                                     .padding(.bottom, 2)
 
-                                Button(action: {}) {
+                                Button(action: shareCompletedEnvelope) {
                                     Label("Share postcard", systemImage: "square.and.arrow.up")
                                         .font(.system(size: 16, weight: .semibold, design: .rounded))
                                         .foregroundStyle(.white)
@@ -639,6 +645,14 @@ struct DynamicIslandTest: View {
             .simultaneousGesture(postcardTransformGesture, isEnabled: postcardMode && !isFinishingPostcard)
             .onPreferenceChange(ControlRowFramesKey.self) { controlRowFrames = $0 }
             .statusBarHidden(true)
+            .sheet(isPresented: $isShareSheetPresented, onDismiss: {
+                letterShareImage = nil
+                envelopeShareImage = nil
+            }) {
+                if let letterShareImage, let envelopeShareImage {
+                    ActivityShareSheet(images: [letterShareImage, envelopeShareImage])
+                }
+            }
             .sensoryFeedback(.selection, trigger: selectedControlRow) { oldValue, newValue in
                 oldValue != newValue && newValue != 3
             }
@@ -994,6 +1008,48 @@ struct DynamicIslandTest: View {
                 dustBursts.removeAll { $0.id == burstID }
             }
         }
+    }
+
+    @MainActor
+    private func shareCompletedEnvelope() {
+        let envelopeWidth = min(postcardScreenSize.width - 12, 560)
+        let cardWidth = min(postcardScreenSize.width - 80, 310)
+        guard envelopeWidth > 0, cardWidth > 0 else { return }
+
+        let cardRenderer = ImageRenderer(content: PostcardArtworkView(
+            strokes: drawingStrokes,
+            activeStroke: nil,
+            width: cardWidth,
+            height: cardWidth / 1.48
+        ))
+        cardRenderer.scale = 3
+        cardRenderer.isOpaque = true
+
+        let envelopeHeight = envelopeWidth / 1.7
+        let envelopeOrigin = CGPoint(
+            x: (postcardScreenSize.width - envelopeWidth) / 2,
+            y: envelopeCenterY - envelopeHeight / 2
+        )
+        let stampCenters = stampImpressions.map { impression in
+            CGPoint(
+                x: impression.center.x - envelopeOrigin.x,
+                y: impression.center.y - envelopeOrigin.y
+            )
+        }
+        let envelopeRenderer = ImageRenderer(content: EnvelopeShareArtwork(
+            strokes: addressStrokes,
+            stampCenters: stampCenters,
+            width: envelopeWidth,
+            height: envelopeHeight
+        ))
+        envelopeRenderer.scale = 3
+        envelopeRenderer.isOpaque = true
+
+        guard let letterImage = cardRenderer.uiImage,
+              let envelopeImage = envelopeRenderer.uiImage else { return }
+        letterShareImage = letterImage
+        envelopeShareImage = envelopeImage
+        isShareSheetPresented = true
     }
 
     private var isToolboxInteractive: Bool {
@@ -1898,6 +1954,163 @@ private struct StampDustPlacement: Identifiable {
     let id = UUID()
     let center: CGPoint
     let startedAt: Date
+}
+
+private struct EnvelopeShareArtwork: View {
+    let strokes: [DrawingStroke]
+    let stampCenters: [CGPoint]
+    let width: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        ZStack {
+            AirmailEnvelopeArtwork()
+
+            Canvas { context, _ in
+                for stroke in strokes {
+                    draw(stroke, in: &context)
+                }
+            }
+
+            ForEach(stampCenters.indices, id: \.self) { index in
+                PostalStampImprint()
+                    .position(stampCenters[index])
+            }
+        }
+        .frame(width: width, height: height)
+        .background(Color.white)
+    }
+
+    private func draw(_ stroke: DrawingStroke, in context: inout GraphicsContext) {
+        guard let firstPoint = stroke.points.first else { return }
+        let ink = stroke.color.opacity(stroke.opacity)
+
+        if stroke.points.count == 1 {
+            let dot = CGRect(
+                x: firstPoint.x - stroke.lineWidth / 2,
+                y: firstPoint.y - stroke.lineWidth / 2,
+                width: stroke.lineWidth,
+                height: stroke.lineWidth
+            )
+            context.fill(Path(ellipseIn: dot), with: .color(ink))
+            return
+        }
+
+        var path = Path()
+        path.move(to: firstPoint)
+        for point in stroke.points.dropFirst() {
+            path.addLine(to: point)
+        }
+        context.stroke(
+            path,
+            with: .color(ink),
+            style: StrokeStyle(lineWidth: stroke.lineWidth, lineCap: .round, lineJoin: .round)
+        )
+    }
+}
+
+private struct ActivityShareSheet: UIViewControllerRepresentable {
+    let images: [UIImage]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let items = [
+            ArtworkShareItemSource(image: images[0], name: "Artin Letter", identifier: "letter"),
+            ArtworkShareItemSource(image: images[1], name: "Artin Envelope", identifier: "envelope")
+        ]
+        let saveToPhotos = SaveArtworkToPhotosActivity()
+        return UIActivityViewController(activityItems: items, applicationActivities: [saveToPhotos])
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+private final class ArtworkShareItemSource: NSObject, UIActivityItemSource {
+    private let image: UIImage
+    private let name: String
+    private let identifier: String
+
+    init(image: UIImage, name: String, identifier: String) {
+        self.image = image
+        self.name = name
+        self.identifier = identifier
+    }
+
+    func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any {
+        image
+    }
+
+    func activityViewController(
+        _ activityViewController: UIActivityViewController,
+        itemForActivityType activityType: UIActivity.ActivityType?
+    ) -> Any? {
+        image
+    }
+
+    func activityViewController(
+        _ activityViewController: UIActivityViewController,
+        subjectForActivityType activityType: UIActivity.ActivityType?
+    ) -> String {
+        name
+    }
+
+    func activityViewController(
+        _ activityViewController: UIActivityViewController,
+        dataTypeIdentifierForActivityType activityType: UIActivity.ActivityType?
+    ) -> String {
+        UTType.png.identifier
+    }
+
+    func activityViewControllerLinkMetadata(_ activityViewController: UIActivityViewController) -> LPLinkMetadata? {
+        guard let url = URL(string: "artin://share/\(identifier)") else { return nil }
+        let metadata = LPLinkMetadata()
+        metadata.originalURL = url
+        metadata.url = url
+        metadata.title = name
+        metadata.imageProvider = NSItemProvider(object: image)
+        metadata.iconProvider = NSItemProvider(object: UIImage(named: "Artin") ?? image)
+        return metadata
+    }
+}
+
+private final class SaveArtworkToPhotosActivity: UIActivity {
+    private var images: [UIImage] = []
+
+    override var activityTitle: String? { "Save Images to Photos" }
+    override var activityImage: UIImage? { UIImage(systemName: "photo.badge.arrow.down") }
+    override var activityType: UIActivity.ActivityType? {
+        UIActivity.ActivityType("com.artin.save-letter-and-envelope-to-photos")
+    }
+
+    override func canPerform(withActivityItems activityItems: [Any]) -> Bool {
+        activityItems.compactMap { $0 as? UIImage }.count >= 2
+    }
+
+    override func prepare(withActivityItems activityItems: [Any]) {
+        images = activityItems.compactMap { $0 as? UIImage }
+    }
+
+    override func perform() {
+        guard images.count >= 2 else {
+            activityDidFinish(false)
+            return
+        }
+
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] status in
+            guard let self else { return }
+            guard status == .authorized else {
+                DispatchQueue.main.async { self.activityDidFinish(false) }
+                return
+            }
+
+            PHPhotoLibrary.shared().performChanges {
+                for image in self.images {
+                    PHAssetChangeRequest.creationRequestForAsset(from: image)
+                }
+            } completionHandler: { success, _ in
+                DispatchQueue.main.async { self.activityDidFinish(success) }
+            }
+        }
+    }
 }
 
 private struct PostalStampImprint: View {
