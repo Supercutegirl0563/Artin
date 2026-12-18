@@ -22,6 +22,7 @@ struct DynamicIslandTest: View {
 
     @State private var isExpanded = false
     @State private var postcardDrawingBounds = CGRect.zero
+    @State private var drawingCanvasBounds = CGRect.zero
     @State private var postcardZoom: CGFloat = 1
     @State private var postcardRotation: Angle = .zero
     @State private var postcardZoomGestureStart: CGFloat = 1
@@ -230,6 +231,8 @@ struct DynamicIslandTest: View {
                         .zIndex(1)
                     }
                 } else {
+                    let canvasBounds = normalDrawingCanvasBounds(for: geo.size)
+
                     Color(
                         red: 145.0 / 255.0,
                         green: 187.0 / 255.0,
@@ -237,7 +240,26 @@ struct DynamicIslandTest: View {
                     )
                     .ignoresSafeArea()
 
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(.white)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                        }
+                        .frame(width: canvasBounds.width, height: canvasBounds.height)
+                        .position(x: canvasBounds.midX, y: canvasBounds.midY)
+                        .shadow(color: .black.opacity(0.12), radius: 14, y: 7)
+                        .allowsHitTesting(false)
+                        .onAppear {
+                            drawingCanvasBounds = canvasBounds
+                        }
+                        .onChange(of: geo.size) { _, _ in
+                            drawingCanvasBounds = normalDrawingCanvasBounds(for: geo.size)
+                        }
+
                     Canvas { context, _ in
+                        let canvasShape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        context.clip(to: canvasShape.path(in: drawingCanvasBounds))
                         for stroke in drawingStrokes {
                             render(stroke, in: &context)
                         }
@@ -245,7 +267,6 @@ struct DynamicIslandTest: View {
                             render(activeDrawingStroke, in: &context)
                         }
                     }
-                    .ignoresSafeArea()
                     .allowsHitTesting(false)
                 }
 
@@ -1278,9 +1299,21 @@ struct DynamicIslandTest: View {
     }
 
     private func canDraw(from point: CGPoint) -> Bool {
-        guard postcardMode else { return true }
+        guard postcardMode else { return drawingCanvasBounds.contains(point) }
         let localPoint = drawingPoint(for: point)
         return CGRect(origin: .zero, size: postcardDrawingBounds.size).contains(localPoint)
+    }
+
+    private func normalDrawingCanvasBounds(for size: CGSize) -> CGRect {
+        let width = min(max(size.width - 36, 0), 560)
+        let top = size.height * 0.28
+        let height = max(0, min(size.height * 0.62, size.height - top - 20))
+        return CGRect(
+            x: (size.width - width) / 2,
+            y: top,
+            width: width,
+            height: height
+        )
     }
 
     private func drawingPoint(for point: CGPoint) -> CGPoint {

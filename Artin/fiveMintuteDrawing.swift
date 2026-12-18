@@ -23,7 +23,7 @@ struct FiveMinuteDrawing: View {
                 if !isToolboxExpanded {
                     VStack(spacing: 0) {
                         timerCard
-                            .padding(.top, geometry.safeAreaInsets.top + 76)
+                            .padding(.top, geometry.safeAreaInsets.top - 12)
                             .allowsHitTesting(false)
 
                         Spacer()
