@@ -1,94 +1,95 @@
 import SwiftUI
-import PencilKit
 import HandDrawnFont
 
 struct FiveMinuteDrawing: View {
-    @State private var drawing = PKDrawing()
     @State private var secondsRemaining = 5 * 60
     @State private var deadline = Date.now.addingTimeInterval(5 * 60)
-    @State private var timerID = 0
+    @State private var sessionID = 0
     @State private var isSessionComplete = false
+    @State private var isToolboxExpanded = false
 
     private let inkColor = Color(red: 0.25, green: 0.42, blue: 0.37)
-    private let pageColor = Color(red: 0.97, green: 0.96, blue: 0.94)
 
     var body: some View {
-        ZStack {
-            pageColor
-                .ignoresSafeArea()
-
-            VStack(spacing: 16) {
-                VStack(spacing: 5) {
-                    Text("FIVE MINUTE DRAWING")
-                        .font(.caption.weight(.bold))
-                        .tracking(1.8)
-                        .foregroundStyle(inkColor.opacity(0.75))
-
-                    HandDrawnText(
-                        formattedTime,
-                        style: HandDrawnTextStyle(
-                            glyphHeight: 52,
-                            color: inkColor,
-                            lineWidth: 2.2
-                        ),
-                        animation: nil
-                    )
-                    .frame(height: 68)
-                    .accessibilityLabel("Time remaining: \(secondsRemaining / 60) minutes, \(secondsRemaining % 60) seconds")
-
-                    Text(isSessionComplete ? "Time is up. Nice work." : "Draw anything you like.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .contentTransition(.opacity)
-                }
-                .padding(.top, 16)
-
-                ProgressView(value: Double(secondsRemaining), total: 5 * 60)
-                    .tint(inkColor)
-                    .scaleEffect(y: 1.4)
-                    .padding(.horizontal, 4)
-                    .accessibilityLabel("Session time remaining")
-
-                FiveMinutePencilCanvas(
-                    drawing: $drawing,
-                    isDrawingEnabled: !isSessionComplete
+        GeometryReader { geometry in
+            ZStack {
+                DynamicIslandTest(
+                    isDrawingEnabled: !isSessionComplete,
+                    sessionTimerText: formattedTime,
+                    onExpandedChanged: { isToolboxExpanded = $0 }
                 )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(inkColor.opacity(0.12), lineWidth: 1)
-                }
-                .shadow(color: .black.opacity(0.06), radius: 14, y: 6)
+                .id(sessionID)
 
-                HStack {
-                    Label("Finger or Apple Pencil", systemImage: "pencil.tip.crop.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                if !isToolboxExpanded {
+                    VStack(spacing: 0) {
+                        timerCard
+                            .padding(.top, geometry.safeAreaInsets.top + 76)
+                            .allowsHitTesting(false)
 
-                    Spacer()
+                        Spacer()
 
-                    if isSessionComplete {
-                        Button(action: restartSession) {
-                            Label("Draw again", systemImage: "arrow.counterclockwise")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 15)
-                                .padding(.vertical, 10)
-                                .background(inkColor, in: Capsule())
+                        if isSessionComplete {
+                            Button(action: restartSession) {
+                                Label("Draw again", systemImage: "arrow.counterclockwise")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(inkColor)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 12)
+                                    .background(.white, in: Capsule())
+                                    .shadow(color: .black.opacity(0.12), radius: 12, y: 5)
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.bottom, max(geometry.safeAreaInsets.bottom, 16) + 18)
                         }
-                        .buttonStyle(.plain)
                     }
+                    .padding(.horizontal, 24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .zIndex(10)
                 }
-                .frame(minHeight: 42)
-                .padding(.bottom, 8)
             }
-            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .task(id: timerID) {
+        .task(id: sessionID) {
             await runCountdown()
         }
+    }
+
+    private var timerCard: some View {
+        VStack(spacing: 3) {
+            Text("FIVE MINUTE DRAWING")
+                .font(.caption2.weight(.bold))
+                .tracking(1.6)
+                .foregroundStyle(.white.opacity(0.8))
+
+            HandDrawnText(
+                formattedTime,
+                style: HandDrawnTextStyle(
+                    glyphHeight: 42,
+                    color: .white,
+                    lineWidth: 1.8
+                ),
+                animation: nil
+            )
+            .frame(height: 56)
+            .accessibilityLabel("Time remaining: \(secondsRemaining / 60) minutes, \(secondsRemaining % 60) seconds")
+
+            Text(isSessionComplete ? "Time is up. Nice work." : "Draw anything you like.")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.85))
+                .contentTransition(.opacity)
+
+            ProgressView(value: Double(secondsRemaining), total: 5 * 60)
+                .tint(.white)
+                .padding(.top, 7)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 13)
+        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(.white.opacity(0.22), lineWidth: 1)
+        }
+        .frame(maxWidth: 270)
     }
 
     private var formattedTime: String {
@@ -113,73 +114,11 @@ struct FiveMinuteDrawing: View {
     }
 
     private func restartSession() {
-        drawing = PKDrawing()
         secondsRemaining = 5 * 60
         deadline = Date.now.addingTimeInterval(5 * 60)
         isSessionComplete = false
-        timerID += 1
-    }
-}
-
-private struct FiveMinutePencilCanvas: UIViewRepresentable {
-    @Binding var drawing: PKDrawing
-    let isDrawingEnabled: Bool
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(drawing: $drawing)
-    }
-
-    func makeUIView(context: Context) -> PKCanvasView {
-        let canvas = PKCanvasView()
-        canvas.backgroundColor = .clear
-        canvas.isOpaque = false
-        canvas.drawingPolicy = .anyInput
-        canvas.drawing = drawing
-        canvas.isScrollEnabled = false
-        canvas.delegate = context.coordinator
-
-        let toolPicker = context.coordinator.toolPicker
-        toolPicker.addObserver(canvas)
-        toolPicker.setVisible(isDrawingEnabled, forFirstResponder: canvas)
-
-        DispatchQueue.main.async {
-            canvas.becomeFirstResponder()
-        }
-        return canvas
-    }
-
-    func updateUIView(_ canvas: PKCanvasView, context: Context) {
-        context.coordinator.drawing = $drawing
-        if canvas.drawing != drawing {
-            canvas.drawing = drawing
-        }
-
-        if context.coordinator.isDrawingEnabled != isDrawingEnabled {
-            context.coordinator.isDrawingEnabled = isDrawingEnabled
-            canvas.isUserInteractionEnabled = isDrawingEnabled
-            context.coordinator.toolPicker.setVisible(isDrawingEnabled, forFirstResponder: canvas)
-            if isDrawingEnabled {
-                DispatchQueue.main.async {
-                    canvas.becomeFirstResponder()
-                }
-            } else {
-                canvas.resignFirstResponder()
-            }
-        }
-    }
-
-    final class Coordinator: NSObject, PKCanvasViewDelegate {
-        var drawing: Binding<PKDrawing>
-        var isDrawingEnabled = true
-        let toolPicker = PKToolPicker()
-
-        init(drawing: Binding<PKDrawing>) {
-            self.drawing = drawing
-        }
-
-        func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
-            drawing.wrappedValue = canvasView.drawing
-        }
+        isToolboxExpanded = false
+        sessionID += 1
     }
 }
 

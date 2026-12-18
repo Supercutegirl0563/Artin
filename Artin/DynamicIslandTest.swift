@@ -8,6 +8,7 @@
 
 import SwiftUI
 import UIKit
+import HandDrawnFont
 import Photos
 import LinkPresentation
 import UniformTypeIdentifiers
@@ -15,6 +16,9 @@ import NotchMyProblem
 
 struct DynamicIslandTest: View {
     var postcardMode = false
+    var isDrawingEnabled = true
+    var sessionTimerText: String? = nil
+    var onExpandedChanged: ((Bool) -> Void)? = nil
 
     @State private var isExpanded = false
     @State private var postcardDrawingBounds = CGRect.zero
@@ -322,7 +326,8 @@ struct DynamicIslandTest: View {
                     let statusExtension: CGFloat = displayedUndoRedoStatus == nil ? 0 : 56
                     
                     let width = rect.width + padding * 2 + (isExpanded ? 220 : 0) + statusExtension
-                    let height = rect.height + padding * 2 + (isExpanded ? 340 : 0)
+                    let timerRowHeight: CGFloat = sessionTimerText == nil ? 0 : 48
+                    let height = rect.height + padding * 2 + (isExpanded ? 340 + timerRowHeight : 0)
                     let statusCenterOffset = displayedUndoRedoStatus.map { $0.isUndo ? -statusExtension / 2 : statusExtension / 2 } ?? 0
                     
                     let ringColor = Color.white.opacity(0.2)
@@ -362,7 +367,20 @@ struct DynamicIslandTest: View {
                         
                         // Content inside Dynamic Island
                         VStack(spacing: 8) {
-                            
+                            if isExpanded, let sessionTimerText {
+                                HandDrawnText(
+                                    sessionTimerText,
+                                    style: HandDrawnTextStyle(
+                                        glyphHeight: 28,
+                                        color: .white,
+                                        lineWidth: 1.4
+                                    ),
+                                    animation: nil
+                                )
+                                .frame(height: timerRowHeight)
+                                .accessibilityLabel("Five-minute drawing timer: \(sessionTimerText)")
+                            }
+
                             // Brush selection
                             
                             GeometryReader { outerGeo in
@@ -645,6 +663,16 @@ struct DynamicIslandTest: View {
             .simultaneousGesture(postcardTransformGesture, isEnabled: postcardMode && !isFinishingPostcard)
             .onPreferenceChange(ControlRowFramesKey.self) { controlRowFrames = $0 }
             .statusBarHidden(true)
+            .onChange(of: isExpanded) { _, expanded in
+                onExpandedChanged?(expanded)
+            }
+            .onChange(of: isDrawingEnabled) { _, enabled in
+                if !enabled {
+                    isExpanded = false
+                    activeDrawingStroke = nil
+                    cancelDrawingStartHaptic()
+                }
+            }
             .sheet(isPresented: $isShareSheetPresented, onDismiss: {
                 letterShareImage = nil
                 envelopeShareImage = nil
@@ -676,7 +704,7 @@ struct DynamicIslandTest: View {
             }
             .simultaneousGesture(
                     holdToDrawGesture,
-                    isEnabled: !isExpanded && !isFinishingPostcard
+                    isEnabled: isDrawingEnabled && !isExpanded && !isFinishingPostcard
                 )
             .simultaneousGesture(
                 addressDrawingGesture,
@@ -1053,7 +1081,7 @@ struct DynamicIslandTest: View {
     }
 
     private var isToolboxInteractive: Bool {
-        !isFinishingPostcard || (isAddressZoomed && !isAddressEditingDone)
+        isDrawingEnabled && (!isFinishingPostcard || (isAddressZoomed && !isAddressEditingDone))
     }
 
     private func addressDrawingViewport(in size: CGSize) -> CGRect {
