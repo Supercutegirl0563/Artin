@@ -23,7 +23,7 @@ struct FiveMinuteDrawing: View {
                 if !isToolboxExpanded {
                     VStack(spacing: 0) {
                         timerCard
-                            .padding(.top, geometry.safeAreaInsets.top - 12)
+                            .padding(.top, geometry.safeAreaInsets.top - 24)
                             .allowsHitTesting(false)
 
                         Spacer()
@@ -45,6 +45,18 @@ struct FiveMinuteDrawing: View {
                     .padding(.horizontal, 24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .zIndex(10)
+
+                    Button {} label: {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(.blue, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(.top, geometry.safeAreaInsets.top + 8)
+                    .padding(.trailing, 24)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
