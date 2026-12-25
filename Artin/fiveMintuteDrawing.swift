@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import HandDrawnFont
 
 struct FiveMinuteDrawing: View {
@@ -7,6 +8,7 @@ struct FiveMinuteDrawing: View {
     @State private var sessionID = 0
     @State private var isSessionComplete = false
     @State private var isToolboxExpanded = false
+    @State private var isDrawingFinalized = false
 
     private let inkColor = Color(red: 0.25, green: 0.42, blue: 0.37)
 
@@ -14,9 +16,16 @@ struct FiveMinuteDrawing: View {
         GeometryReader { geometry in
             ZStack {
                 DynamicIslandTest(
-                    isDrawingEnabled: !isSessionComplete,
+                    isDrawingEnabled: !isSessionComplete && !isDrawingFinalized,
                     sessionTimerText: formattedTime,
-                    onExpandedChanged: { isToolboxExpanded = $0 }
+                    onExpandedChanged: { isToolboxExpanded = $0 },
+                    onDrawingFinished: {
+                        secondsRemaining = max(0, Int(ceil(deadline.timeIntervalSinceNow)))
+                        withAnimation(.easeInOut(duration: 0.4)) {
+                            isDrawingFinalized = true
+                        }
+                    },
+                    isDrawingFinalized: isDrawingFinalized
                 )
                 .id(sessionID)
 
@@ -24,7 +33,10 @@ struct FiveMinuteDrawing: View {
                     VStack(spacing: 0) {
                         timerCard
                             .padding(.top, geometry.safeAreaInsets.top - 24)
+                            .offset(y: isDrawingFinalized ? -180 : 0)
+                            .opacity(isDrawingFinalized ? 0 : 1)
                             .allowsHitTesting(false)
+                            .animation(.easeInOut(duration: 0.45), value: isDrawingFinalized)
 
                         Spacer()
 
@@ -46,17 +58,6 @@ struct FiveMinuteDrawing: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .zIndex(10)
 
-                    Button {} label: {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                            .background(.blue, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.top, geometry.safeAreaInsets.top + 8)
-                    .padding(.trailing, 24)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -109,7 +110,7 @@ struct FiveMinuteDrawing: View {
     }
 
     private func runCountdown() async {
-        while !Task.isCancelled, secondsRemaining > 0 {
+        while !Task.isCancelled, !isDrawingFinalized, secondsRemaining > 0 {
             do {
                 try await Task.sleep(nanoseconds: 1_000_000_000)
             } catch {
@@ -120,7 +121,7 @@ struct FiveMinuteDrawing: View {
             secondsRemaining = max(0, Int(ceil(deadline.timeIntervalSinceNow)))
         }
 
-        if !Task.isCancelled {
+        if !Task.isCancelled, !isDrawingFinalized {
             isSessionComplete = true
         }
     }

@@ -19,6 +19,8 @@ struct DynamicIslandTest: View {
     var isDrawingEnabled = true
     var sessionTimerText: String? = nil
     var onExpandedChanged: ((Bool) -> Void)? = nil
+    var onDrawingFinished: (() -> Void)? = nil
+    var isDrawingFinalized = false
 
     @State private var isExpanded = false
     @State private var postcardDrawingBounds = CGRect.zero
@@ -86,6 +88,7 @@ struct DynamicIslandTest: View {
     @State private var isShareSheetPresented = false
     @State private var letterShareImage: UIImage?
     @State private var envelopeShareImage: UIImage?
+    @State private var drawingShareImage: UIImage?
     @State private var addressStrokes: [DrawingStroke] = []
     @State private var redoAddressStrokes: [DrawingStroke] = []
     @State private var activeAddressStroke: DrawingStroke?
@@ -248,6 +251,8 @@ struct DynamicIslandTest: View {
                         }
                         .frame(width: canvasBounds.width, height: canvasBounds.height)
                         .position(x: canvasBounds.midX, y: canvasBounds.midY)
+                        .offset(y: isDrawingFinalized ? -34 : 0)
+                        .animation(.spring(response: 0.5, dampingFraction: 0.86), value: isDrawingFinalized)
                         .shadow(color: .black.opacity(0.12), radius: 14, y: 7)
                         .allowsHitTesting(false)
                         .onAppear {
@@ -267,6 +272,8 @@ struct DynamicIslandTest: View {
                             render(activeDrawingStroke, in: &context)
                         }
                     }
+                    .offset(y: isDrawingFinalized ? -34 : 0)
+                    .animation(.spring(response: 0.5, dampingFraction: 0.86), value: isDrawingFinalized)
                     .allowsHitTesting(false)
                 }
 
@@ -657,6 +664,37 @@ struct DynamicIslandTest: View {
                     .allowsHitTesting(isToolboxInteractive)
                     .zIndex(10)
                     .animation(.spring(response: 0.28, dampingFraction: 0.82), value: undoRedoStatus)
+                }
+
+                if !postcardMode && isDrawingFinalized {
+                    if let drawingShareImage {
+                        ShareLink(item: Image(uiImage: drawingShareImage), preview: SharePreview("My drawing", image: Image(uiImage: drawingShareImage))) {
+                            Label("Share drawing", systemImage: "square.and.arrow.up")
+                                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 20)
+                                .frame(height: 48)
+                                .background(Color.blue, in: Capsule())
+                        }
+                        .position(x: geo.size.width / 2, y: geo.size.height * 0.82)
+                        .zIndex(11)
+                    }
+                } else if !postcardMode {
+                    Button {
+                        drawingShareImage = makeDrawingShareImage()
+                        onDrawingFinished?()
+                    } label: {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 48, height: 48)
+                            .background(Color.blue, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Done")
+                    .position(x: geo.size.width - 36, y: geo.safeAreaInsets.top + 24)
+                    .transition(.opacity)
+                    .zIndex(5)
                 }
 
                 if postcardMode && (!isFinishingPostcard || (isAddressZoomed && !isAddressEditingDone)) {
@@ -1060,6 +1098,16 @@ struct DynamicIslandTest: View {
     }
 
     @MainActor
+    private func makeDrawingShareImage() -> UIImage? {
+        let bounds = drawingCanvasBounds
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+        let renderer = ImageRenderer(content: DrawingShareArtwork(strokes: drawingStrokes, bounds: bounds))
+        renderer.scale = 3
+        renderer.isOpaque = true
+        return renderer.uiImage
+    }
+
+    @MainActor
     private func shareCompletedEnvelope() {
         let envelopeWidth = min(postcardScreenSize.width - 12, 560)
         let cardWidth = min(postcardScreenSize.width - 80, 310)
@@ -1331,7 +1379,7 @@ struct DynamicIslandTest: View {
     }
 
     private func undoLastStroke() {
-        guard !isExpanded else { return }
+        guard isDrawingEnabled, !isDrawingFinalized, !isExpanded else { return }
         guard Date().timeIntervalSince(lastCardTransformDate) > 0.35 else {
             showUndoRedoStatus(.nothingToUndo)
             return
@@ -1356,7 +1404,7 @@ struct DynamicIslandTest: View {
     }
 
     private func redoLastStroke() {
-        guard !isExpanded else { return }
+        guard isDrawingEnabled, !isDrawingFinalized, !isExpanded else { return }
         guard Date().timeIntervalSince(lastCardTransformDate) > 0.35 else {
             showUndoRedoStatus(.nothingToRedo)
             return
@@ -1651,6 +1699,34 @@ private struct MultiFingerTapListener: UIViewRepresentable {
         ) -> Bool {
             true
         }
+    }
+}
+
+private struct DrawingShareArtwork: View {
+    let strokes: [DrawingStroke]
+    let bounds: CGRect
+
+    var body: some View {
+        Canvas { context, _ in
+            context.fill(Path(CGRect(origin: .zero, size: bounds.size)), with: .color(.white))
+            context.translateBy(x: -bounds.minX, y: -bounds.minY)
+            context.clip(to: RoundedRectangle(cornerRadius: 22, style: .continuous).path(in: bounds))
+            for stroke in strokes {
+                guard let firstPoint = stroke.points.first else { continue }
+                let color = stroke.color.opacity(stroke.opacity)
+                if stroke.points.count == 1 {
+                    let rect = CGRect(x: firstPoint.x - stroke.lineWidth / 2, y: firstPoint.y - stroke.lineWidth / 2, width: stroke.lineWidth, height: stroke.lineWidth)
+                    context.fill(Path(ellipseIn: rect), with: .color(color))
+                } else {
+                    var path = Path()
+                    path.move(to: firstPoint)
+                    for point in stroke.points.dropFirst() { path.addLine(to: point) }
+                    context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: stroke.lineWidth, lineCap: .round, lineJoin: .round))
+                }
+            }
+        }
+        .frame(width: bounds.width, height: bounds.height)
+        .background(.white)
     }
 }
 
