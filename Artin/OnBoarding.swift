@@ -86,13 +86,11 @@ struct OnBoarding: View {
                     } label: {
                         Text("Next")
                             .font(.system(size: 18, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 64)
-                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.tint(.blue).interactive(), in: Capsule())
+                    .buttonStyle(.glassProminent)
+                    .tint(.blue)
                     .accessibilityLabel("Next")
                     .frame(width: max(0, geometry.size.width - 40), height: 64)
                     .position(
@@ -188,7 +186,7 @@ private struct OnboardingPageCard: View {
                         .font(.system(size: 32, weight: .regular))
                         .foregroundStyle(.white)
                         .frame(width: 72, height: 72)
-                        .background(.black, in: Circle())
+                        .background(Color(red: 0.16, green: 0.43, blue: 0.9), in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Next")
@@ -206,7 +204,17 @@ private struct OnboardingPageCard: View {
                 topTrailingRadius: 22,
                 style: .continuous
             )
-            .fill(.white)
+            .fill(Color(red: 0.075, green: 0.085, blue: 0.11))
+        }
+        .overlay {
+            UnevenRoundedRectangle(
+                topLeadingRadius: 22,
+                bottomLeadingRadius: 0,
+                bottomTrailingRadius: 0,
+                topTrailingRadius: 22,
+                style: .continuous
+            )
+            .stroke(.white.opacity(0.08), lineWidth: 1)
         }
         .clipped()
     }
@@ -219,11 +227,11 @@ private struct OnboardingPageCopy: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(page.title)
                 .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(.black)
+                .foregroundStyle(.white)
 
             Text(page.description)
                 .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(Color(white: 0.28))
+                .foregroundStyle(.white.opacity(0.72))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -237,7 +245,7 @@ private struct OnboardingPageIndicator: View {
         HStack(spacing: 5) {
             ForEach(0..<pageCount, id: \.self) { index in
                 Capsule()
-                    .fill(index == pageIndex ? Color(white: 0.5) : Color(white: 0.82))
+                    .fill(index == pageIndex ? Color.blue : Color.white.opacity(0.24))
                     .frame(width: index == pageIndex ? 28 : 12, height: 7)
                     .animation(.easeInOut(duration: 0.2), value: pageIndex)
             }
@@ -253,16 +261,16 @@ private struct OnboardingTaskBackdrop: View {
             ZStack {
                 LinearGradient(
                     colors: [
-                        Color(red: 0.83, green: 0.92, blue: 0.99),
-                        Color(red: 0.66, green: 0.83, blue: 0.98),
-                        Color(red: 0.79, green: 0.90, blue: 0.99)
+                        Color(red: 0.035, green: 0.055, blue: 0.09),
+                        Color(red: 0.07, green: 0.12, blue: 0.2),
+                        Color(red: 0.025, green: 0.035, blue: 0.06)
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
 
                 RadialGradient(
-                    colors: [.white.opacity(0.42), .clear],
+                    colors: [Color.blue.opacity(0.2), .clear],
                     center: .center,
                     startRadius: 10,
                     endRadius: geometry.size.width * 0.85
@@ -289,10 +297,13 @@ private struct OnboardingTaskPillRow: View {
             ForEach(labels, id: \.self) { label in
                 Text(label)
                     .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(Color(white: 0.36))
+                    .foregroundStyle(.white.opacity(0.9))
                     .padding(.horizontal, 21)
                     .padding(.vertical, 11)
-                    .background(.white.opacity(0.86), in: Capsule())
+                    .background(Color.white.opacity(0.1), in: Capsule())
+                    .overlay {
+                        Capsule().stroke(.white.opacity(0.12), lineWidth: 1)
+                    }
             }
         }
         .fixedSize()
