@@ -94,7 +94,7 @@ struct OnBoarding: View {
                             .font(.system(size: 26, weight: .semibold, design: .rounded))
                             .foregroundStyle(.white)
 
-                        Text("Discover, curate, and share visual craft")
+                        Text("Doodle to improve")
                             .font(.system(size: 16, weight: .regular, design: .rounded))
                             .foregroundStyle(.white.opacity(0.64))
                     }
@@ -107,39 +107,23 @@ struct OnBoarding: View {
                     .transition(.opacity)
                     .allowsHitTesting(false)
 
-                    HStack(spacing: 10) {
-                        Circle()
-                            .fill(Color(red: 0.58, green: 0.75, blue: 1))
-                        Circle()
-                            .fill(.white.opacity(0.22))
-                        Circle()
-                            .fill(.white.opacity(0.22))
-                    }
-                    .frame(width: 42, height: 8)
-                    .position(
-                        x: geometry.size.width / 2,
-                        y: geometry.size.height * 0.855 - 12
-                    )
-                    .accessibilityLabel("Page 1 of 3")
-                    .transition(.opacity)
-
                     Button {
                         withAnimation(.spring(response: 0.55, dampingFraction: 0.9)) {
                             isShowingOnboarding = true
                         }
                     } label: {
                         Text("Next")
-                            .font(.system(size: 18, weight: .semibold, design: .rounded))
+                            .font(.system(size: 22, weight: .semibold, design: .rounded))
                             .frame(maxWidth: .infinity)
-                            .frame(height: 64)
+                            .frame(height: 56)
                     }
                     .buttonStyle(.glassProminent)
                     .tint(.blue)
                     .accessibilityLabel("Next")
-                    .frame(width: max(0, geometry.size.width - 40), height: 64)
+                    .frame(width: max(0, geometry.size.width - 40), height: 56)
                     .position(
                         x: geometry.size.width / 2,
-                        y: geometry.size.height - max(geometry.safeAreaInsets.bottom, 24) - 52
+                        y: geometry.size.height - max(geometry.safeAreaInsets.bottom, 24) - 48
                     )
                     .transition(.opacity)
                 }
