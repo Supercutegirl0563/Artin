@@ -67,17 +67,61 @@ struct OnBoarding: View {
                         .offset(y: -24)
                 }
 
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.075, green: 0.085, blue: 0.11),
+                        Color(red: 0.025, green: 0.03, blue: 0.045),
+                        Color(red: 0.035, green: 0.055, blue: 0.09)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .blendMode(.screen)
+                .allowsHitTesting(false)
+
+                RadialGradient(
+                    colors: [Color.blue.opacity(0.12), .clear],
+                    center: .bottomTrailing,
+                    startRadius: 20,
+                    endRadius: geometry.size.width * 1.1
+                )
+                .blendMode(.screen)
+                .allowsHitTesting(false)
+
                 if hasVideoEnded {
-                    Text("Welcome to Artin")
-                        .font(.system(size: 26, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
-                        .position(
-                            x: geometry.size.width / 2,
-                            y: geometry.size.height * 0.68 - 24
-                        )
-                        .transition(.opacity)
-                        .allowsHitTesting(false)
+                    VStack(spacing: 12) {
+                        Text("Welcome to Artin")
+                            .font(.system(size: 26, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white)
+
+                        Text("Discover, curate, and share visual craft")
+                            .font(.system(size: 16, weight: .regular, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.64))
+                    }
+                    .multilineTextAlignment(.center)
+                    .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+                    .position(
+                        x: geometry.size.width / 2,
+                        y: geometry.size.height * 0.70 - 24
+                    )
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(Color(red: 0.58, green: 0.75, blue: 1))
+                        Circle()
+                            .fill(.white.opacity(0.22))
+                        Circle()
+                            .fill(.white.opacity(0.22))
+                    }
+                    .frame(width: 42, height: 8)
+                    .position(
+                        x: geometry.size.width / 2,
+                        y: geometry.size.height * 0.855 - 12
+                    )
+                    .accessibilityLabel("Page 1 of 3")
+                    .transition(.opacity)
 
                     Button {
                         withAnimation(.spring(response: 0.55, dampingFraction: 0.9)) {
