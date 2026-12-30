@@ -92,11 +92,11 @@ struct OnBoarding: View {
                     VStack(spacing: 12) {
                         Text("Welcome to Artin")
                             .font(.system(size: 26, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color(red: 0.97, green: 0.96, blue: 0.94))
 
                         Text("Doodle to improve")
                             .font(.system(size: 16, weight: .regular, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.64))
+                            .foregroundStyle(Color(red: 0.97, green: 0.96, blue: 0.94).opacity(0.72))
                     }
                     .multilineTextAlignment(.center)
                     .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
@@ -118,7 +118,7 @@ struct OnBoarding: View {
                             .frame(height: 56)
                     }
                     .buttonStyle(.glassProminent)
-                    .tint(.blue)
+                    .tint(Color(red: 0.37, green: 0.56, blue: 0.48))
                     .accessibilityLabel("Next")
                     .frame(width: max(0, geometry.size.width - 40), height: 56)
                     .position(
@@ -214,7 +214,7 @@ private struct OnboardingPageCard: View {
                         .frame(height: 56)
                 }
                 .buttonStyle(.glassProminent)
-                .tint(.blue)
+                .tint(Color(red: 0.37, green: 0.56, blue: 0.48))
                 .accessibilityLabel("Next")
                 .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
             }
@@ -231,7 +231,7 @@ private struct OnboardingPageCard: View {
                 topTrailingRadius: 22,
                 style: .continuous
             )
-            .fill(Color(red: 0.075, green: 0.085, blue: 0.11))
+            .fill(Color(red: 0.97, green: 0.96, blue: 0.94))
         }
         .overlay {
             UnevenRoundedRectangle(
@@ -241,7 +241,7 @@ private struct OnboardingPageCard: View {
                 topTrailingRadius: 22,
                 style: .continuous
             )
-            .stroke(.white.opacity(0.08), lineWidth: 1)
+            .stroke(Color(red: 0.30, green: 0.34, blue: 0.31).opacity(0.08), lineWidth: 1)
         }
         .clipped()
     }
@@ -253,12 +253,12 @@ private struct OnboardingPageCopy: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(page.title)
-                .font(.system(size: 24, weight: .bold))
-                .foregroundStyle(.white)
+                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .foregroundStyle(Color(red: 0.30, green: 0.34, blue: 0.31))
 
             Text(page.description)
                 .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(.white.opacity(0.72))
+                .foregroundStyle(Color(red: 0.48, green: 0.50, blue: 0.47))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -272,7 +272,7 @@ private struct OnboardingPageIndicator: View {
         HStack(spacing: 5) {
             ForEach(0..<pageCount, id: \.self) { index in
                 Capsule()
-                    .fill(index == pageIndex ? Color.blue : Color.white.opacity(0.24))
+                    .fill(index == pageIndex ? Color(red: 0.37, green: 0.56, blue: 0.48) : Color(red: 0.30, green: 0.34, blue: 0.31).opacity(0.18))
                     .frame(width: index == pageIndex ? 28 : 12, height: 7)
                     .animation(.easeInOut(duration: 0.2), value: pageIndex)
             }
@@ -290,16 +290,16 @@ private struct OnboardingTaskBackdrop: View {
             ZStack {
                 LinearGradient(
                     colors: [
-                        Color(red: 0.035, green: 0.055, blue: 0.09),
-                        Color(red: 0.07, green: 0.12, blue: 0.2),
-                        Color(red: 0.025, green: 0.035, blue: 0.06)
+                        Color(red: 0.98, green: 0.97, blue: 0.95),
+                        Color(red: 0.94, green: 0.95, blue: 0.90),
+                        Color(red: 0.97, green: 0.96, blue: 0.94)
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
 
                 RadialGradient(
-                    colors: [Color.blue.opacity(0.2), .clear],
+                    colors: [Color(red: 0.76, green: 0.84, blue: 0.72).opacity(0.32), .clear],
                     center: .center,
                     startRadius: 10,
                     endRadius: geometry.size.width * 0.85
