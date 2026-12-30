@@ -17,6 +17,7 @@ import NotchMyProblem
 struct DynamicIslandTest: View {
     var postcardMode = false
     var isDrawingEnabled = true
+    var isToolboxPreview = false
     var sessionTimerText: String? = nil
     var onExpandedChanged: ((Bool) -> Void)? = nil
     var onDrawingFinished: (() -> Void)? = nil
@@ -85,10 +86,13 @@ struct DynamicIslandTest: View {
     @State private var isAddressZoomed = false
     @State private var isAddressEditingDone = false
     @State private var isPostcardComplete = false
+    @State private var didSavePostcardToJournal = false
     @State private var isShareSheetPresented = false
     @State private var letterShareImage: UIImage?
     @State private var envelopeShareImage: UIImage?
     @State private var drawingShareImage: UIImage?
+    @State private var didSaveDrawingToJournal = false
+    @State private var journalSaveError: String?
     @State private var addressStrokes: [DrawingStroke] = []
     @State private var redoAddressStrokes: [DrawingStroke] = []
     @State private var activeAddressStroke: DrawingStroke?
@@ -236,45 +240,60 @@ struct DynamicIslandTest: View {
                 } else {
                     let canvasBounds = normalDrawingCanvasBounds(for: geo.size)
 
-                    Color(
-                        red: 145.0 / 255.0,
-                        green: 187.0 / 255.0,
-                        blue: 255.0 / 255.0
-                    )
-                    .ignoresSafeArea()
+                    if isToolboxPreview {
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.035, green: 0.055, blue: 0.09),
+                                Color(red: 0.07, green: 0.12, blue: 0.2),
+                                Color(red: 0.025, green: 0.035, blue: 0.06)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        .ignoresSafeArea()
+                    } else {
+                        Color(
+                            red: 145.0 / 255.0,
+                            green: 187.0 / 255.0,
+                            blue: 255.0 / 255.0
+                        )
+                        .ignoresSafeArea()
+                    }
 
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(.white)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                    if !isToolboxPreview {
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(.white)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                            }
+                            .frame(width: canvasBounds.width, height: canvasBounds.height)
+                            .position(x: canvasBounds.midX, y: canvasBounds.midY)
+                            .offset(y: isDrawingFinalized ? -34 : 0)
+                            .animation(.spring(response: 0.5, dampingFraction: 0.86), value: isDrawingFinalized)
+                            .shadow(color: .black.opacity(0.12), radius: 14, y: 7)
+                            .allowsHitTesting(false)
+                            .onAppear {
+                                drawingCanvasBounds = canvasBounds
+                            }
+                            .onChange(of: geo.size) { _, _ in
+                                drawingCanvasBounds = normalDrawingCanvasBounds(for: geo.size)
+                            }
+
+                        Canvas { context, _ in
+                            let canvasShape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            context.clip(to: canvasShape.path(in: drawingCanvasBounds))
+                            for stroke in drawingStrokes {
+                                render(stroke, in: &context)
+                            }
+                            if let activeDrawingStroke {
+                                render(activeDrawingStroke, in: &context)
+                            }
                         }
-                        .frame(width: canvasBounds.width, height: canvasBounds.height)
-                        .position(x: canvasBounds.midX, y: canvasBounds.midY)
                         .offset(y: isDrawingFinalized ? -34 : 0)
                         .animation(.spring(response: 0.5, dampingFraction: 0.86), value: isDrawingFinalized)
-                        .shadow(color: .black.opacity(0.12), radius: 14, y: 7)
                         .allowsHitTesting(false)
-                        .onAppear {
-                            drawingCanvasBounds = canvasBounds
-                        }
-                        .onChange(of: geo.size) { _, _ in
-                            drawingCanvasBounds = normalDrawingCanvasBounds(for: geo.size)
-                        }
-
-                    Canvas { context, _ in
-                        let canvasShape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        context.clip(to: canvasShape.path(in: drawingCanvasBounds))
-                        for stroke in drawingStrokes {
-                            render(stroke, in: &context)
-                        }
-                        if let activeDrawingStroke {
-                            render(activeDrawingStroke, in: &context)
-                        }
                     }
-                    .offset(y: isDrawingFinalized ? -34 : 0)
-                    .animation(.spring(response: 0.5, dampingFraction: 0.86), value: isDrawingFinalized)
-                    .allowsHitTesting(false)
                 }
 
                 if isPostcardComplete {
@@ -297,15 +316,20 @@ struct DynamicIslandTest: View {
                                 }
                                 .buttonStyle(.plain)
 
-                                Button(action: {}) {
-                                    Label("Save to Journal", systemImage: "book.closed")
-                                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                                        .foregroundStyle(Color(red: 0.15, green: 0.18, blue: 0.22))
-                                        .frame(maxWidth: .infinity)
-                                        .frame(height: 48)
-                                        .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                Button(action: saveCompletedPostcardToJournal) {
+                                    Label(
+                                        didSavePostcardToJournal ? "Saved to Journal" : "Save to Journal",
+                                        systemImage: didSavePostcardToJournal ? "checkmark" : "book.closed"
+                                    )
+                                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(Color(red: 0.15, green: 0.18, blue: 0.22))
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 48)
+                                    .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
+                                .disabled(didSavePostcardToJournal)
+                                .accessibilityHint(didSavePostcardToJournal ? "This postcard and envelope are already in your journal." : "Saves the postcard and envelope in your journal.")
 
                                 Button(action: {}) {
                                     Label("Make another", systemImage: "plus")
@@ -666,20 +690,47 @@ struct DynamicIslandTest: View {
                     .animation(.spring(response: 0.28, dampingFraction: 0.82), value: undoRedoStatus)
                 }
 
-                if !postcardMode && isDrawingFinalized {
+                if !isToolboxPreview && !postcardMode && isDrawingFinalized {
                     if let drawingShareImage {
-                        ShareLink(item: Image(uiImage: drawingShareImage), preview: SharePreview("My drawing", image: Image(uiImage: drawingShareImage))) {
-                            Label("Share drawing", systemImage: "square.and.arrow.up")
-                                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        HStack(spacing: 10) {
+                            Button {
+                                guard !didSaveDrawingToJournal else { return }
+                                do {
+                                    try JournalStore.shared.save(image: drawingShareImage, source: .fiveMinuteDrawing)
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        didSaveDrawingToJournal = true
+                                    }
+                                } catch {
+                                    journalSaveError = error.localizedDescription
+                                }
+                            } label: {
+                                Label(
+                                    didSaveDrawingToJournal ? "Saved" : "Save to journal",
+                                    systemImage: didSaveDrawingToJournal ? "checkmark" : "book.closed"
+                                )
+                                .font(.system(size: 14, weight: .semibold, design: .rounded))
                                 .foregroundStyle(.white)
-                                .padding(.horizontal, 20)
+                                .padding(.horizontal, 15)
                                 .frame(height: 48)
-                                .background(Color.blue, in: Capsule())
+                                .background(didSaveDrawingToJournal ? Color(red: 0.37, green: 0.56, blue: 0.48) : Color(red: 0.25, green: 0.42, blue: 0.37), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(didSaveDrawingToJournal)
+                            .accessibilityHint(didSaveDrawingToJournal ? "This drawing is already in your journal." : "Saves this drawing in your journal.")
+
+                            ShareLink(item: Image(uiImage: drawingShareImage), preview: SharePreview("My drawing", image: Image(uiImage: drawingShareImage))) {
+                                Label("Share", systemImage: "square.and.arrow.up")
+                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 15)
+                                    .frame(height: 48)
+                                    .background(Color.blue, in: Capsule())
+                            }
                         }
                         .position(x: geo.size.width / 2, y: geo.size.height * 0.82)
                         .zIndex(11)
                     }
-                } else if !postcardMode {
+                } else if !isToolboxPreview && !postcardMode {
                     Button {
                         drawingShareImage = makeDrawingShareImage()
                         onDrawingFinished?()
@@ -722,6 +773,14 @@ struct DynamicIslandTest: View {
             .simultaneousGesture(postcardTransformGesture, isEnabled: postcardMode && !isFinishingPostcard)
             .onPreferenceChange(ControlRowFramesKey.self) { controlRowFrames = $0 }
             .statusBarHidden(true)
+            .onAppear {
+                guard isToolboxPreview else { return }
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.86)) {
+                    isExpanded = true
+                }
+            }
+            .allowsHitTesting(!isToolboxPreview)
+            .disabled(isToolboxPreview)
             .onChange(of: isExpanded) { _, expanded in
                 onExpandedChanged?(expanded)
             }
@@ -739,6 +798,19 @@ struct DynamicIslandTest: View {
                 if let letterShareImage, let envelopeShareImage {
                     ActivityShareSheet(images: [letterShareImage, envelopeShareImage])
                 }
+            }
+            .alert(
+                "Couldn't save to journal",
+                isPresented: Binding(
+                    get: { journalSaveError != nil },
+                    set: { if !$0 { journalSaveError = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {
+                    journalSaveError = nil
+                }
+            } message: {
+                Text(journalSaveError ?? "Please try again.")
             }
             .sensoryFeedback(.selection, trigger: selectedControlRow) { oldValue, newValue in
                 oldValue != newValue && newValue != 3
@@ -1109,9 +1181,41 @@ struct DynamicIslandTest: View {
 
     @MainActor
     private func shareCompletedEnvelope() {
+        guard let images = makeCompletedEnvelopeImages() else { return }
+        letterShareImage = images.letter
+        envelopeShareImage = images.envelope
+        isShareSheetPresented = true
+    }
+
+    @MainActor
+    private func saveCompletedPostcardToJournal() {
+        guard !didSavePostcardToJournal else { return }
+        guard let images = makeCompletedEnvelopeImages() else {
+            journalSaveError = "The postcard image could not be prepared."
+            return
+        }
+
+        do {
+            try JournalStore.shared.save(
+                images: [
+                    (image: images.letter, title: "Postcard"),
+                    (image: images.envelope, title: "Envelope")
+                ],
+                source: .postcard
+            )
+            withAnimation(.easeInOut(duration: 0.2)) {
+                didSavePostcardToJournal = true
+            }
+        } catch {
+            journalSaveError = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func makeCompletedEnvelopeImages() -> (letter: UIImage, envelope: UIImage)? {
         let envelopeWidth = min(postcardScreenSize.width - 12, 560)
         let cardWidth = min(postcardScreenSize.width - 80, 310)
-        guard envelopeWidth > 0, cardWidth > 0 else { return }
+        guard envelopeWidth > 0, cardWidth > 0 else { return nil }
 
         let cardRenderer = ImageRenderer(content: PostcardArtworkView(
             strokes: drawingStrokes,
@@ -1143,10 +1247,8 @@ struct DynamicIslandTest: View {
         envelopeRenderer.isOpaque = true
 
         guard let letterImage = cardRenderer.uiImage,
-              let envelopeImage = envelopeRenderer.uiImage else { return }
-        letterShareImage = letterImage
-        envelopeShareImage = envelopeImage
-        isShareSheetPresented = true
+              let envelopeImage = envelopeRenderer.uiImage else { return nil }
+        return (letterImage, envelopeImage)
     }
 
     private var isToolboxInteractive: Bool {

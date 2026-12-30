@@ -6,6 +6,7 @@ struct HomePage: View {
     private let activities = [
         Activity(title: "Draw from a photo", subtitle: "See how closely you can match it", symbol: "photo.on.rectangle.angled", tint: Color(red: 0.49, green: 0.69, blue: 0.88)),
         Activity(title: "Postcard studio", subtitle: "Make a little note to send", symbol: "envelope.open.fill", tint: Color(red: 0.91, green: 0.55, blue: 0.57)),
+        Activity(title: "5-minute drawing", subtitle: "Make a small sketch in five minutes", symbol: "timer", tint: Color(red: 0.37, green: 0.56, blue: 0.48)),
         Activity(title: "Sketch something new", subtitle: "Begin with a blank page", symbol: "pencil.tip.crop.circle", tint: Color(red: 0.96, green: 0.72, blue: 0.36)),
         Activity(title: "Drawing journal", subtitle: "Keep your sketches together", symbol: "book.closed.fill", tint: Color(red: 0.57, green: 0.72, blue: 0.55))
     ]
@@ -16,22 +17,25 @@ struct HomePage: View {
     ]
 
     var body: some View {
-        ZStack {
-            Color(red: 0.97, green: 0.96, blue: 0.94)
-                .ignoresSafeArea()
+        NavigationStack {
+            ZStack {
+                Color(red: 0.97, green: 0.96, blue: 0.94)
+                    .ignoresSafeArea()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    greeting
-                    dailySession
-                    postcardFeature
-                    suggestedActivities
-                    journalPreview
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 28) {
+                        greeting
+                        dailySession
+                        postcardFeature
+                        suggestedActivities
+                        journalPreview
+                    }
+                    .padding(.horizontal, 22)
+                    .padding(.top, 28)
+                    .padding(.bottom, 36)
                 }
-                .padding(.horizontal, 22)
-                .padding(.top, 28)
-                .padding(.bottom, 36)
             }
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
@@ -122,49 +126,56 @@ struct HomePage: View {
     }
 
     private var postcardFeature: some View {
-        HStack(spacing: 16) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color(red: 0.98, green: 0.88, blue: 0.70))
-                    .frame(width: 78, height: 78)
-                    .rotationEffect(.degrees(-5))
+        NavigationLink {
+            PostCardMaking()
+        } label: {
+            HStack(spacing: 16) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color(red: 0.98, green: 0.88, blue: 0.70))
+                        .frame(width: 78, height: 78)
+                        .rotationEffect(.degrees(-5))
 
-                Image(systemName: "sun.max.fill")
-                    .font(.system(size: 30))
-                    .foregroundStyle(Color(red: 0.90, green: 0.56, blue: 0.32))
-                    .offset(x: -3, y: -2)
+                    Image(systemName: "sun.max.fill")
+                        .font(.system(size: 30))
+                        .foregroundStyle(Color(red: 0.90, green: 0.56, blue: 0.32))
+                        .offset(x: -3, y: -2)
 
-                Image(systemName: "water.waves")
-                    .font(.system(size: 27, weight: .medium))
-                    .foregroundStyle(Color(red: 0.39, green: 0.65, blue: 0.72))
-                    .offset(y: 17)
+                    Image(systemName: "water.waves")
+                        .font(.system(size: 27, weight: .medium))
+                        .foregroundStyle(Color(red: 0.39, green: 0.65, blue: 0.72))
+                        .offset(y: 17)
+                }
+                .frame(width: 86, height: 86)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("MAKE SOMETHING TO SHARE")
+                        .font(.caption2.weight(.bold))
+                        .tracking(0.8)
+                        .foregroundStyle(.secondary)
+
+                    Text("Draw a postcard")
+                        .font(.headline)
+                        .foregroundStyle(Color.primary)
+
+                    Text("Create a tiny hello for someone.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 0)
             }
-            .frame(width: 86, height: 86)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("MAKE SOMETHING TO SHARE")
-                    .font(.caption2.weight(.bold))
-                    .tracking(0.8)
-                    .foregroundStyle(.secondary)
-
-                Text("Draw a postcard")
-                    .font(.headline)
-                    .foregroundStyle(Color.primary)
-
-                Text("Create a tiny hello for someone.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.black.opacity(0.04), lineWidth: 1)
             }
-
-            Spacer(minLength: 0)
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(Color.black.opacity(0.04), lineWidth: 1)
-        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the postcard studio.")
     }
 
     private var suggestedActivities: some View {
@@ -181,38 +192,64 @@ struct HomePage: View {
 
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(activities) { activity in
-                    ActivityCard(activity: activity)
+                    if activity.title == "Postcard studio" {
+                        NavigationLink {
+                            PostCardMaking()
+                        } label: {
+                            ActivityCard(activity: activity)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens the postcard studio.")
+                    } else if activity.title == "5-minute drawing" {
+                        NavigationLink {
+                            FiveMinuteDrawing()
+                        } label: {
+                            ActivityCard(activity: activity)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Starts a five-minute drawing.")
+                    } else {
+                        ActivityCard(activity: activity)
+                    }
                 }
             }
         }
     }
 
     private var journalPreview: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "book.closed.fill")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(Color(red: 0.48, green: 0.61, blue: 0.45))
-                .frame(width: 46, height: 46)
-                .background(Color(red: 0.89, green: 0.93, blue: 0.86), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        NavigationLink {
+            Journal()
+                .toolbar(.visible, for: .navigationBar)
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "book.closed.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.48, green: 0.61, blue: 0.45))
+                    .frame(width: 46, height: 46)
+                    .background(Color(red: 0.89, green: 0.93, blue: 0.86), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Your drawing journal")
-                    .font(.headline)
-                    .foregroundStyle(Color.primary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Your drawing journal")
+                        .font(.headline)
+                        .foregroundStyle(Color.primary)
 
-                Text("Save ideas and look back on what you made.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    Text("Save ideas and look back on what you made.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.tertiary)
             }
-
-            Spacer(minLength: 0)
-
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.tertiary)
+            .padding(16)
+            .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .padding(16)
-        .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens your saved drawings and postcards.")
     }
 }
 
