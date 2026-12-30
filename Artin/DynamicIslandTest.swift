@@ -243,9 +243,9 @@ struct DynamicIslandTest: View {
                     if isToolboxPreview {
                         LinearGradient(
                             colors: [
-                                Color(red: 0.035, green: 0.055, blue: 0.09),
-                                Color(red: 0.07, green: 0.12, blue: 0.2),
-                                Color(red: 0.025, green: 0.035, blue: 0.06)
+                                Color(red: 0.97, green: 0.96, blue: 0.94),
+                                Color(red: 0.89, green: 0.93, blue: 0.86),
+                                Color(red: 0.98, green: 0.97, blue: 0.95)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing

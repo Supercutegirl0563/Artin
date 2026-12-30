@@ -3,6 +3,8 @@ import SwiftUI
 import UIKit
 
 struct OnBoarding: View {
+    private let introButtonTitle = "Next"
+
     @State private var player: AVPlayer?
     @State private var hasVideoEnded = false
     @State private var isShowingOnboarding = false
@@ -90,11 +92,11 @@ struct OnBoarding: View {
 
                 if hasVideoEnded {
                     VStack(spacing: 12) {
-                        Text("Welcome to Artin")
+                        Text("Welcome to your creative space")
                             .font(.system(size: 26, weight: .semibold, design: .rounded))
                             .foregroundStyle(Color(red: 0.97, green: 0.96, blue: 0.94))
 
-                        Text("Doodle to improve")
+                        Text("Art doesn't have to be perfect")
                             .font(.system(size: 16, weight: .regular, design: .rounded))
                             .foregroundStyle(Color(red: 0.97, green: 0.96, blue: 0.94).opacity(0.72))
                     }
@@ -112,14 +114,14 @@ struct OnBoarding: View {
                             isShowingOnboarding = true
                         }
                     } label: {
-                        Text("Next")
+                        Text(introButtonTitle)
                             .font(.system(size: 22, weight: .semibold, design: .rounded))
                             .frame(maxWidth: .infinity)
                             .frame(height: 56)
                     }
                     .buttonStyle(.glassProminent)
                     .tint(Color(red: 0.37, green: 0.56, blue: 0.48))
-                    .accessibilityLabel("Next")
+                    .accessibilityLabel(introButtonTitle)
                     .frame(width: max(0, geometry.size.width - 40), height: 56)
                     .position(
                         x: geometry.size.width / 2,
@@ -139,15 +141,18 @@ private struct OnboardingCarousel: View {
     private let pages = [
         OnboardingPageContent(
             title: "Doodle Away",
-            description: "No one will judge. It is only your imagination from stopping you"
+            description: "No one will judge. It is only your imagination from stopping you",
+            buttonTitle: "Let's get creative"
         ),
         OnboardingPageContent(
             title: "Your art, together",
-            description: "Save your sketches and postcards in one little journal."
+            description: "Save your sketches and postcards in one little journal.",
+            buttonTitle: "Next up"
         ),
         OnboardingPageContent(
             title: "Tools for every doodle",
-            description: "Choose a brush, pick a color, and make each sketch your own."
+            description: "Choose a brush, pick a color, and make each sketch your own.",
+            buttonTitle: "Start creating"
         )
     ]
 
@@ -182,6 +187,7 @@ private struct OnboardingCarousel: View {
 private struct OnboardingPageContent {
     let title: String
     let description: String
+    let buttonTitle: String
 }
 
 private struct OnboardingPageCard: View {
@@ -208,14 +214,14 @@ private struct OnboardingPageCard: View {
                 OnboardingPageIndicator(pageIndex: pageIndex, pageCount: pageCount)
 
                 Button(action: onNext) {
-                    Text("Next")
+                    Text(page.buttonTitle)
                         .font(.system(size: 22, weight: .semibold, design: .rounded))
                         .frame(maxWidth: .infinity)
                         .frame(height: 56)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(Color(red: 0.37, green: 0.56, blue: 0.48))
-                .accessibilityLabel("Next")
+                .accessibilityLabel(page.buttonTitle)
                 .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
             }
             .padding(.bottom, max(safeAreaBottom, 34) + 20)
@@ -336,7 +342,7 @@ private struct ChildlikeHouseDrawing: View {
 
             ZStack {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(.black)
+                    .fill(.white)
 
                 Canvas { context, size in
                     let paths = houseStrokes(in: size)
@@ -398,7 +404,7 @@ private struct ChildlikeHouseDrawing: View {
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(.white.opacity(0.12), lineWidth: 1)
+                    .stroke(Color(red: 0.30, green: 0.34, blue: 0.31).opacity(0.10), lineWidth: 1)
             }
         }
         .shadow(color: .black.opacity(0.24), radius: 16, y: 8)
@@ -556,7 +562,7 @@ private struct JournalShowcaseDrawing: View {
 
             ZStack {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(.black)
+                    .fill(.white)
 
                 VStack(spacing: 5) {
                     HStack(spacing: 7) {
@@ -569,7 +575,7 @@ private struct JournalShowcaseDrawing: View {
                         Image(systemName: "sparkle")
                             .font(.system(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(.white.opacity(0.78))
+                    .foregroundStyle(Color(red: 0.30, green: 0.34, blue: 0.31).opacity(0.78))
                     .padding(.horizontal, 5)
 
                     Canvas { context, size in
@@ -623,7 +629,7 @@ private struct JournalShowcaseDrawing: View {
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(.white.opacity(0.12), lineWidth: 1)
+                    .stroke(Color(red: 0.30, green: 0.34, blue: 0.31).opacity(0.10), lineWidth: 1)
             }
         }
         .shadow(color: .black.opacity(0.24), radius: 16, y: 8)
@@ -724,7 +730,7 @@ private struct OnboardingTaskPillRow: View {
                     .padding(.vertical, 11)
                     .background(Color.white.opacity(0.1), in: Capsule())
                     .overlay {
-                        Capsule().stroke(.white.opacity(0.12), lineWidth: 1)
+                        Capsule().stroke(Color(red: 0.30, green: 0.34, blue: 0.31).opacity(0.10), lineWidth: 1)
                     }
             }
         }
