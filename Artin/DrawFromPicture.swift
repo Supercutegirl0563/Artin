@@ -37,7 +37,7 @@ struct DrawFromPicture: View {
                 .tracking(1.2)
                 .foregroundStyle(mutedInk)
 
-            Image("coffee")
+            Image("Coffee")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 106, height: 118)
