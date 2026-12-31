@@ -18,6 +18,8 @@ struct DynamicIslandTest: View {
     var postcardMode = false
     var isDrawingEnabled = true
     var isToolboxPreview = false
+    var drawingBackgroundColor: Color? = nil
+    var accentColor: Color = .blue
     var sessionTimerText: String? = nil
     var onExpandedChanged: ((Bool) -> Void)? = nil
     var onDrawingFinished: (() -> Void)? = nil
@@ -117,7 +119,7 @@ struct DynamicIslandTest: View {
 
             ZStack {
                 if postcardMode {
-                    Color(red: 0.91, green: 0.90, blue: 0.87)
+                    (drawingBackgroundColor ?? Color(red: 0.91, green: 0.90, blue: 0.87))
                         .ignoresSafeArea()
 
                     if isFinishingPostcard {
@@ -251,6 +253,9 @@ struct DynamicIslandTest: View {
                             endPoint: .bottomTrailing
                         )
                         .ignoresSafeArea()
+                    } else if let drawingBackgroundColor {
+                        drawingBackgroundColor
+                            .ignoresSafeArea()
                     } else {
                         Color(
                             red: 145.0 / 255.0,
@@ -312,7 +317,7 @@ struct DynamicIslandTest: View {
                                         .foregroundStyle(.white)
                                         .frame(maxWidth: .infinity)
                                         .frame(height: 48)
-                                        .background(Color.blue, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                        .background(accentColor, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
 
@@ -724,7 +729,7 @@ struct DynamicIslandTest: View {
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 15)
                                     .frame(height: 48)
-                                    .background(Color.blue, in: Capsule())
+                                    .background(accentColor, in: Capsule())
                             }
                         }
                         .position(x: geo.size.width / 2, y: geo.size.height * 0.82)
@@ -739,7 +744,7 @@ struct DynamicIslandTest: View {
                             .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(width: 48, height: 48)
-                            .background(Color.blue, in: Circle())
+                            .background(accentColor, in: Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Done")
@@ -760,7 +765,7 @@ struct DynamicIslandTest: View {
                             .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(width: 48, height: 48)
-                            .background(Color.blue, in: Circle())
+                            .background(accentColor, in: Circle())
                             .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
                     }
                     .buttonStyle(.plain)

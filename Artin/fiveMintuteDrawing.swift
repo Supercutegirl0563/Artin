@@ -17,6 +17,8 @@ struct FiveMinuteDrawing: View {
             ZStack {
                 DynamicIslandTest(
                     isDrawingEnabled: !isSessionComplete && !isDrawingFinalized,
+                    drawingBackgroundColor: Color(red: 0.97, green: 0.96, blue: 0.94),
+                    accentColor: Color(red: 0.37, green: 0.56, blue: 0.48),
                     sessionTimerText: formattedTime,
                     onExpandedChanged: { isToolboxExpanded = $0 },
                     onDrawingFinished: {
@@ -72,13 +74,13 @@ struct FiveMinuteDrawing: View {
             Text("FIVE MINUTE DRAWING")
                 .font(.caption2.weight(.bold))
                 .tracking(1.6)
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(inkColor.opacity(0.72))
 
             HandDrawnText(
                 formattedTime,
                 style: HandDrawnTextStyle(
                     glyphHeight: 42,
-                    color: .white,
+                    color: inkColor,
                     lineWidth: 1.8
                 ),
                 animation: nil
@@ -88,20 +90,21 @@ struct FiveMinuteDrawing: View {
 
             Text(isSessionComplete ? "Time is up. Nice work." : "Draw anything you like.")
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(inkColor.opacity(0.78))
                 .contentTransition(.opacity)
 
             ProgressView(value: Double(secondsRemaining), total: 5 * 60)
-                .tint(.white)
+                .tint(Color(red: 0.37, green: 0.56, blue: 0.48))
                 .padding(.top, 7)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 13)
-        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(.white.opacity(0.22), lineWidth: 1)
+                .stroke(inkColor.opacity(0.08), lineWidth: 1)
         }
+        .shadow(color: inkColor.opacity(0.10), radius: 14, y: 6)
         .frame(maxWidth: 270)
     }
 
