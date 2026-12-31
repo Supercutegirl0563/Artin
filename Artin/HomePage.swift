@@ -192,7 +192,15 @@ struct HomePage: View {
 
             LazyVGrid(columns: columns, spacing: 14) {
                 ForEach(activities) { activity in
-                    if activity.title == "Postcard studio" {
+                    if activity.title == "Draw from a photo" {
+                        NavigationLink {
+                            DrawFromPicture()
+                        } label: {
+                            ActivityCard(activity: activity)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens a coffee drawing challenge.")
+                    } else if activity.title == "Postcard studio" {
                         NavigationLink {
                             PostCardMaking()
                         } label: {
