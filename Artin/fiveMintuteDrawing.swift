@@ -3,6 +3,7 @@ import UIKit
 import HandDrawnFont
 
 struct FiveMinuteDrawing: View {
+    @Environment(\.colorScheme) private var colorScheme
     @State private var secondsRemaining = 5 * 60
     @State private var deadline = Date.now.addingTimeInterval(5 * 60)
     @State private var sessionID = 0
@@ -10,15 +11,15 @@ struct FiveMinuteDrawing: View {
     @State private var isToolboxExpanded = false
     @State private var isDrawingFinalized = false
 
-    private let inkColor = Color(red: 0.25, green: 0.42, blue: 0.37)
+    private var inkColor: Color { ArtinTheme.ink(colorScheme) }
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
                 DynamicIslandTest(
                     isDrawingEnabled: !isSessionComplete && !isDrawingFinalized,
-                    drawingBackgroundColor: Color(red: 0.97, green: 0.96, blue: 0.94),
-                    accentColor: Color(red: 0.37, green: 0.56, blue: 0.48),
+                    drawingBackgroundColor: ArtinTheme.page(colorScheme),
+                    accentColor: ArtinTheme.leaf(colorScheme),
                     sessionTimerText: formattedTime,
                     onExpandedChanged: { isToolboxExpanded = $0 },
                     onDrawingFinished: {
@@ -99,7 +100,7 @@ struct FiveMinuteDrawing: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 13)
-        .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(ArtinTheme.surface(colorScheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(inkColor.opacity(0.08), lineWidth: 1)

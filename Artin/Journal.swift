@@ -3,13 +3,14 @@ import SwiftUI
 import UIKit
 
 struct Journal: View {
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedFilter: JournalFilter = .all
     @State private var journalStore = JournalStore.shared
 
-    private let ink = Color(red: 0.30, green: 0.34, blue: 0.31)
-    private let mutedInk = Color(red: 0.48, green: 0.50, blue: 0.47)
-    private let page = Color(red: 0.97, green: 0.96, blue: 0.94)
-    private let leaf = Color(red: 0.37, green: 0.56, blue: 0.48)
+    private var ink: Color { ArtinTheme.ink(colorScheme) }
+    private var mutedInk: Color { ArtinTheme.mutedInk(colorScheme) }
+    private var page: Color { ArtinTheme.page(colorScheme) }
+    private var leaf: Color { ArtinTheme.leaf(colorScheme) }
 
     private var visibleEntries: [JournalEntry] {
         switch selectedFilter {
@@ -55,7 +56,6 @@ struct Journal: View {
                 .padding(.bottom, 36)
             }
         }
-        .preferredColorScheme(.light)
     }
 
     private var header: some View {
@@ -400,6 +400,8 @@ private struct JournalEmptyCollectionCard: View {
     let background: Color
     let count: Int
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
@@ -411,11 +413,11 @@ private struct JournalEmptyCollectionCard: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(title)
                     .font(.headline)
-                    .foregroundStyle(Color(red: 0.30, green: 0.34, blue: 0.31))
+                    .foregroundStyle(ArtinTheme.ink(colorScheme))
 
                 Text(subtitle)
                     .font(.caption)
-                    .foregroundStyle(Color(red: 0.48, green: 0.50, blue: 0.47))
+                    .foregroundStyle(ArtinTheme.mutedInk(colorScheme))
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -429,7 +431,7 @@ private struct JournalEmptyCollectionCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
+        .background(ArtinTheme.surface(colorScheme), in: RoundedRectangle(cornerRadius: 21, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 21, style: .continuous)
                 .stroke(Color.black.opacity(0.045), lineWidth: 1)
@@ -439,6 +441,7 @@ private struct JournalEmptyCollectionCard: View {
 }
 
 private struct JournalRecentCard: View {
+    @Environment(\.colorScheme) private var colorScheme
     let item: JournalRecentItem
     let primaryImage: UIImage?
     let secondaryImage: UIImage?
@@ -466,12 +469,12 @@ private struct JournalRecentCard: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color(red: 0.30, green: 0.34, blue: 0.31))
+                    .foregroundStyle(ArtinTheme.ink(colorScheme))
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(item.primary.createdAt.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption)
-                    .foregroundStyle(Color(red: 0.48, green: 0.50, blue: 0.47))
+                    .foregroundStyle(ArtinTheme.mutedInk(colorScheme))
 
                 if item.secondary != nil {
                     Label("Postcard + envelope", systemImage: "square.stack.3d.up")
@@ -488,7 +491,7 @@ private struct JournalRecentCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(ArtinTheme.surface(colorScheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(Color.black.opacity(0.045), lineWidth: 1)

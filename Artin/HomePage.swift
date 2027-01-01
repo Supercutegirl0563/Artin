@@ -2,6 +2,9 @@ import SwiftUI
 import HandDrawnFont
 
 struct HomePage: View {
+    @AppStorage(ArtinTheme.appearanceKey) private var isDarkMode = false
+    @Environment(\.colorScheme) private var colorScheme
+
 
     private let activities = [
         Activity(title: "Draw from a photo", subtitle: "See how closely you can match it", symbol: "photo.on.rectangle.angled", tint: Color(red: 0.49, green: 0.69, blue: 0.88)),
@@ -19,7 +22,7 @@ struct HomePage: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(red: 0.97, green: 0.96, blue: 0.94)
+                ArtinTheme.page(colorScheme)
                     .ignoresSafeArea()
 
                 ScrollView {
@@ -37,6 +40,8 @@ struct HomePage: View {
             }
             .toolbar(.hidden, for: .navigationBar)
         }
+        .preferredColorScheme(isDarkMode ? .dark : .light)
+        .animation(.easeInOut(duration: 0.2), value: isDarkMode)
     }
 
     private var greeting: some View {
@@ -45,18 +50,24 @@ struct HomePage: View {
                 "\(timeBasedSalutation) User",
                 style: HandDrawnTextStyle(
                     glyphHeight: 38,
-                    color: Color(red: 0.30, green: 0.34, blue: 0.31),
+                    color: ArtinTheme.ink(colorScheme),
                     lineWidth: 2
                 ),
                 animation: HandDrawnAnimation(speedMultiplier: 4)
             )
             .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
 
-            Image(systemName: "scribble.variable")
-                .font(.system(size: 24, weight: .medium))
-                .foregroundStyle(Color(red: 0.30, green: 0.34, blue: 0.31))
-                .frame(width: 52, height: 52)
-                .background(.white, in: Circle())
+            NavigationLink {
+                Settings()
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 21, weight: .medium))
+                    .foregroundStyle(ArtinTheme.ink(colorScheme))
+                    .frame(width: 52, height: 52)
+                    .background(ArtinTheme.surface(colorScheme), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -167,10 +178,10 @@ struct HomePage: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(ArtinTheme.surface(colorScheme), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(Color.black.opacity(0.04), lineWidth: 1)
+                    .stroke(ArtinTheme.ink(colorScheme).opacity(0.08), lineWidth: 1)
             }
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
@@ -253,7 +264,7 @@ struct HomePage: View {
                     .foregroundStyle(.tertiary)
             }
             .padding(16)
-            .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(ArtinTheme.surface(colorScheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -271,6 +282,7 @@ private struct Activity: Identifiable {
 }
 
 private struct ActivityCard: View {
+    @Environment(\.colorScheme) private var colorScheme
     let activity: Activity
 
     var body: some View {
@@ -296,10 +308,10 @@ private struct ActivityCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 150, alignment: .leading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(ArtinTheme.surface(colorScheme), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(Color.black.opacity(0.04), lineWidth: 1)
+                .stroke(ArtinTheme.ink(colorScheme).opacity(0.08), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.035), radius: 10, y: 4)
     }

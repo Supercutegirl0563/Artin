@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DrawFromPicture: View {
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedPicture: String? = "Coffee"
     @State private var hasStartedDrawing = false
     @State private var isDrawingFinalized = false
@@ -19,10 +20,10 @@ struct DrawFromPicture: View {
         "Waterfall"
     ]
 
-    private let paper = Color(red: 0.97, green: 0.96, blue: 0.94)
-    private let ink = Color(red: 0.30, green: 0.34, blue: 0.31)
-    private let mutedInk = Color(red: 0.48, green: 0.50, blue: 0.47)
-    private let leaf = Color(red: 0.37, green: 0.56, blue: 0.48)
+    private var paper: Color { ArtinTheme.page(colorScheme) }
+    private var ink: Color { ArtinTheme.ink(colorScheme) }
+    private var mutedInk: Color { ArtinTheme.mutedInk(colorScheme) }
+    private var leaf: Color { ArtinTheme.leaf(colorScheme) }
 
     private let columns = [
         GridItem(.flexible(), spacing: 14),
@@ -40,7 +41,6 @@ struct DrawFromPicture: View {
             }
         }
         .animation(.spring(response: 0.5, dampingFraction: 0.9), value: hasStartedDrawing)
-        .preferredColorScheme(.light)
     }
 
     private var galleryScreen: some View {
@@ -134,7 +134,7 @@ struct DrawFromPicture: View {
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(ArtinTheme.surface(colorScheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                     .stroke(isSelected ? leaf : ink.opacity(0.06), lineWidth: isSelected ? 2 : 1)
@@ -188,11 +188,18 @@ struct DrawFromPicture: View {
                 )
 
                 VStack(alignment: .leading, spacing: 12) {
-                    referenceCard(pictureName: pictureName)
-                    drawingPrompt
+                    referenceCard(
+                        pictureName: pictureName,
+                        width: min(max(geometry.size.width - 36, 264), 390)
+                    )
+                    if !isDrawingFinalized {
+                        drawingPrompt
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
                 }
                 .padding(.leading, 18)
                 .padding(.top, max(geometry.safeAreaInsets.top, 12) + 58)
+                .animation(.easeInOut(duration: 0.25), value: isDrawingFinalized)
                 .allowsHitTesting(false)
                 .zIndex(6)
             }
@@ -201,7 +208,7 @@ struct DrawFromPicture: View {
         .ignoresSafeArea()
     }
 
-    private func referenceCard(pictureName: String) -> some View {
+    private func referenceCard(pictureName: String, width: CGFloat) -> some View {
         HStack(spacing: 12) {
             Image(imageAssetName(for: pictureName))
                 .resizable()
@@ -223,7 +230,8 @@ struct DrawFromPicture: View {
                 Text("\(displayName(for: pictureName)) sketch")
                     .font(.system(size: 18, weight: .bold, design: .rounded))
                     .foregroundStyle(ink)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Text("Draw it your way")
                     .font(.caption)
@@ -233,8 +241,8 @@ struct DrawFromPicture: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .frame(width: 264, alignment: .leading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .frame(width: width, alignment: .leading)
+        .background(ArtinTheme.surface(colorScheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(ink.opacity(0.07), lineWidth: 1)
@@ -254,7 +262,7 @@ struct DrawFromPicture: View {
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 10)
-        .background(.white.opacity(0.9), in: Capsule())
+        .background(ArtinTheme.surface(colorScheme).opacity(0.96), in: Capsule())
         .overlay {
             Capsule()
                 .stroke(ink.opacity(0.06), lineWidth: 1)
