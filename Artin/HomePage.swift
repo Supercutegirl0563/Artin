@@ -11,7 +11,8 @@ struct HomePage: View {
         Activity(title: "Postcard studio", subtitle: "Make a little note to send", symbol: "envelope.open.fill", tint: Color(red: 0.91, green: 0.55, blue: 0.57)),
         Activity(title: "5-minute drawing", subtitle: "Make a small sketch in five minutes", symbol: "timer", tint: Color(red: 0.37, green: 0.56, blue: 0.48)),
         Activity(title: "Sketch something new", subtitle: "Begin with a blank page", symbol: "pencil.tip.crop.circle", tint: Color(red: 0.96, green: 0.72, blue: 0.36)),
-        Activity(title: "Drawing journal", subtitle: "Keep your sketches together", symbol: "book.closed.fill", tint: Color(red: 0.57, green: 0.72, blue: 0.55))
+        Activity(title: "Drawing journal", subtitle: "Keep your sketches together", symbol: "book.closed.fill", tint: Color(red: 0.57, green: 0.72, blue: 0.55)),
+        Activity(title: "Art buddy", subtitle: "Get kind feedback on your art", symbol: "sparkles", tint: Color(red: 0.64, green: 0.56, blue: 0.80))
     ]
 
     private let columns = [
@@ -227,6 +228,14 @@ struct HomePage: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint("Starts a five-minute drawing.")
+                    } else if activity.title == "Art buddy" {
+                        NavigationLink {
+                            AIChatBot()
+                        } label: {
+                            ActivityCard(activity: activity)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens the on-device art chatbot.")
                     } else {
                         ActivityCard(activity: activity)
                     }
