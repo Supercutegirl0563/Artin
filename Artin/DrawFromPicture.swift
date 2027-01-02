@@ -5,6 +5,7 @@ struct DrawFromPicture: View {
     @State private var selectedPicture: String? = "Coffee"
     @State private var hasStartedDrawing = false
     @State private var isDrawingFinalized = false
+    @State private var isToolboxExpanded = false
 
     private let pictures = [
         "Clouds",
@@ -179,6 +180,7 @@ struct DrawFromPicture: View {
                     isDrawingEnabled: !isDrawingFinalized,
                     drawingBackgroundColor: paper,
                     accentColor: leaf,
+                    onExpandedChanged: { isToolboxExpanded = $0 },
                     onDrawingFinished: {
                         withAnimation(.easeInOut(duration: 0.35)) {
                             isDrawingFinalized = true
@@ -187,22 +189,26 @@ struct DrawFromPicture: View {
                     isDrawingFinalized: isDrawingFinalized
                 )
 
-                VStack(alignment: .leading, spacing: 12) {
-                    referenceCard(
-                        pictureName: pictureName,
-                        width: min(max(geometry.size.width - 36, 264), 390)
-                    )
-                    if !isDrawingFinalized {
-                        drawingPrompt
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                if !isToolboxExpanded {
+                    VStack(alignment: .leading, spacing: 12) {
+                        referenceCard(
+                            pictureName: pictureName,
+                            width: min(max(geometry.size.width - 36, 264), 390)
+                        )
+                        if !isDrawingFinalized {
+                            drawingPrompt
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
                     }
+                    .padding(.leading, 18)
+                    .padding(.top, max(geometry.safeAreaInsets.top, 12) + 58)
+                    .animation(.easeInOut(duration: 0.25), value: isDrawingFinalized)
+                    .allowsHitTesting(false)
+                    .zIndex(6)
+                    .transition(.opacity)
                 }
-                .padding(.leading, 18)
-                .padding(.top, max(geometry.safeAreaInsets.top, 12) + 58)
-                .animation(.easeInOut(duration: 0.25), value: isDrawingFinalized)
-                .allowsHitTesting(false)
-                .zIndex(6)
             }
+            .animation(.easeInOut(duration: 0.2), value: isToolboxExpanded)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .ignoresSafeArea()
