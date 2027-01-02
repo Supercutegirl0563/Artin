@@ -228,17 +228,6 @@ struct AIChatBot: View {
                 .disabled(isResponding)
 
                 Spacer()
-
-                Button(action: startNewConversation) {
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(leaf)
-                        .frame(width: 38, height: 38)
-                        .background(ArtinTheme.leafSurface(colorScheme), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(isResponding)
-                .accessibilityLabel("Start a new conversation")
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 9)
