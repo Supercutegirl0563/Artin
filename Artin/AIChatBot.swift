@@ -60,7 +60,7 @@ struct AIChatBot: View {
         }
         .navigationTitle("Artin art buddy")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
+        .toolbar(isInChat ? .hidden : .visible, for: .navigationBar)
         .task(id: selectedPhoto) {
             await loadSelectedPhoto()
         }
@@ -174,6 +174,13 @@ struct AIChatBot: View {
                                 ChatHistoryRow(conversation: conversation)
                             }
                             .buttonStyle(.plain)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(role: .destructive) {
+                                    deleteConversation(conversation.id)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
                         }
                     }
                 }
@@ -182,6 +189,7 @@ struct AIChatBot: View {
             .padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
+        .swipeActionsContainer()
     }
 
     private var historyEmptyState: some View {
@@ -213,24 +221,26 @@ struct AIChatBot: View {
         }
     }
 
+    private var activeConversationTitle: String {
+        guard let activeConversationID,
+              let conversation = historyStore.conversations.first(where: { $0.id == activeConversationID }) else {
+            return "New conversation"
+        }
+        return conversation.title
+    }
+
     private var chatView: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button {
+            ChatThreadHeader(
+                conversationTitle: activeConversationTitle,
+                isResponding: isResponding,
+                onBack: {
                     isInChat = false
                     clearSelectedPhoto()
-                } label: {
-                    Label("Chat history", systemImage: "chevron.left")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(leaf)
                 }
-                .buttonStyle(.plain)
-                .disabled(isResponding)
-
-                Spacer()
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 9)
+            )
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
@@ -239,15 +249,8 @@ struct AIChatBot: View {
                     }
 
                     if isResponding {
-                        HStack(spacing: 9) {
-                            ProgressView().tint(leaf)
-                            Text("Thinking of a few ideas…")
-                                .font(.caption)
-                                .foregroundStyle(mutedInk)
-                        }
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 12)
-                        .background(surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        ChatTypingBubble()
+                            .transition(.move(edge: .leading).combined(with: .opacity))
                     }
 
                     if let errorMessage {
@@ -297,40 +300,40 @@ struct AIChatBot: View {
                 .background(surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
 
-            HStack(alignment: .bottom, spacing: 10) {
+            HStack(alignment: .bottom, spacing: 9) {
                 PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
                     Image(systemName: "plus")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(leaf)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 38, height: 38)
                         .background(ArtinTheme.leafSurface(colorScheme), in: Circle())
                 }
                 .disabled(isResponding || isLoadingPhoto)
                 .accessibilityLabel("Add a picture")
 
-                TextField("Ask about your art…", text: $draft, axis: .vertical)
+                TextField("Message your art buddy…", text: $draft, axis: .vertical)
                     .font(.body)
                     .lineLimit(1...4)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 11)
+                    .padding(.vertical, 9)
                     .foregroundStyle(ink)
-                    .background(surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(ink.opacity(0.08), lineWidth: 1)
-                    }
                     .disabled(isResponding)
 
                 Button(action: sendMessage) {
                     Image(systemName: isLoadingPhoto ? "hourglass" : "arrow.up")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 38, height: 38)
                         .background(canSend ? leaf : leaf.opacity(0.45), in: Circle())
                 }
                 .buttonStyle(.plain)
                 .disabled(!canSend)
                 .accessibilityLabel("Send message")
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .background(surface, in: Capsule())
+            .overlay {
+                Capsule().stroke(ink.opacity(0.14), lineWidth: 1)
             }
         }
         .padding(.horizontal, 14)
@@ -417,25 +420,41 @@ struct AIChatBot: View {
     @MainActor
     private func startNewConversation() {
         let id = UUID()
-        let welcomeMessage = ChatMessage(
-            role: .assistant,
-            text: "Hi! I’m your art buddy. Ask me about a drawing, or add a picture and I’ll share a few kind, practical ideas."
-        )
         let conversation = ChatConversation(
             id: id,
             title: "New conversation",
             updatedAt: .now,
-            messages: [welcomeMessage]
+            messages: []
         )
 
         historyStore.insert(conversation)
         activeConversationID = id
-        messages = conversation.messages
+        messages = []
         sessions[id] = makeSession()
         draft = ""
         clearSelectedPhoto()
         errorMessage = nil
         isInChat = true
+        isResponding = true
+
+        Task {
+            do {
+                guard let activeSession = sessions[id] else {
+                    throw ChatError.missingSession
+                }
+
+                let response = try await activeSession.respond(
+                    to: "Greet the artist warmly in one short sentence and invite them to ask about their art or share a picture."
+                )
+                guard activeConversationID == id else { return }
+                messages.append(ChatMessage(role: .assistant, text: response.content))
+                updateActiveConversation()
+            } catch {
+                errorMessage = "I couldn’t start the conversation just now. Please try again."
+            }
+
+            isResponding = false
+        }
     }
 
     @MainActor
@@ -449,6 +468,13 @@ struct AIChatBot: View {
         }
         errorMessage = nil
         isInChat = true
+    }
+
+    private func deleteConversation(_ id: UUID) {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            historyStore.delete(id: id)
+        }
+        sessions[id] = nil
     }
 
     private func makeSession(context: [ChatMessage] = []) -> LanguageModelSession {
@@ -574,6 +600,11 @@ private final class ChatHistoryStore {
         save()
     }
 
+    func delete(id: UUID) {
+        conversations.removeAll { $0.id == id }
+        save()
+    }
+
     private func save() {
         do {
             try FileManager.default.createDirectory(
@@ -584,6 +615,115 @@ private final class ChatHistoryStore {
             try data.write(to: historyURL, options: .atomic)
         } catch {
             // Keep the current session usable if local history can’t be written.
+        }
+    }
+}
+
+private struct ChatTypingBubble: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var activeDot = 0
+
+    private var leaf: Color { ArtinTheme.leaf(colorScheme) }
+    private var ink: Color { ArtinTheme.ink(colorScheme) }
+    private var surface: Color { ArtinTheme.surface(colorScheme) }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(leaf)
+                .frame(width: 27, height: 27)
+                .background(ArtinTheme.leafSurface(colorScheme), in: Circle())
+                .accessibilityHidden(true)
+
+            HStack(spacing: 5) {
+                ForEach(0..<3, id: \.self) { index in
+                    Circle()
+                        .fill(leaf)
+                        .frame(width: 7, height: 7)
+                        .scaleEffect(activeDot == index ? 1.15 : 0.72)
+                        .opacity(activeDot == index ? 1 : 0.52)
+                }
+            }
+            .padding(.horizontal, 15)
+            .padding(.vertical, 15)
+            .background(surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(ink.opacity(0.07), lineWidth: 1)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Artin art buddy is typing")
+
+            Spacer(minLength: 34)
+        }
+        .task {
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .milliseconds(260))
+                } catch {
+                    return
+                }
+
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    activeDot = (activeDot + 1) % 3
+                }
+            }
+        }
+    }
+}
+
+private struct ChatThreadHeader: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let conversationTitle: String
+    let isResponding: Bool
+    let onBack: () -> Void
+
+    private var ink: Color { ArtinTheme.ink(colorScheme) }
+    private var mutedInk: Color { ArtinTheme.mutedInk(colorScheme) }
+    private var leaf: Color { ArtinTheme.leaf(colorScheme) }
+
+    var body: some View {
+        HStack(spacing: 11) {
+            Button(action: onBack) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(ink)
+                    .frame(width: 34, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(isResponding)
+            .accessibilityLabel("Back to chat history")
+
+            Image(systemName: "sparkles")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(leaf)
+                .frame(width: 44, height: 44)
+                .background(ArtinTheme.leafSurface(colorScheme), in: Circle())
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Artin art buddy")
+                    .font(.headline)
+                    .foregroundStyle(ink)
+
+                Text(conversationTitle)
+                    .font(.caption)
+                    .foregroundStyle(mutedInk)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 8)
+        .background(ArtinTheme.surface(colorScheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(ink.opacity(0.06), lineWidth: 1)
         }
     }
 }
@@ -678,8 +818,17 @@ private struct ChatMessageBubble: View {
     private var leaf: Color { ArtinTheme.leaf(colorScheme) }
 
     var body: some View {
-        HStack {
-            if isUser { Spacer(minLength: 38) }
+        HStack(alignment: .bottom, spacing: 8) {
+            if isUser {
+                Spacer(minLength: 44)
+            } else {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(leaf)
+                    .frame(width: 27, height: 27)
+                    .background(ArtinTheme.leafSurface(colorScheme), in: Circle())
+                    .accessibilityHidden(true)
+            }
 
             VStack(alignment: .leading, spacing: 9) {
                 if let image = message.image {
@@ -696,21 +845,29 @@ private struct ChatMessageBubble: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
-            .padding(14)
-            .background(
-                isUser ? leaf : surface,
-                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-            )
+            .padding(.horizontal, 15)
+            .padding(.vertical, 12)
+            .frame(maxWidth: 320, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(isUser ? AnyShapeStyle(LinearGradient(
+                        colors: [leaf.opacity(0.88), leaf],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )) : AnyShapeStyle(surface))
+            }
             .overlay {
                 if !isUser {
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .stroke(ink.opacity(0.06), lineWidth: 1)
+                        .stroke(ink.opacity(0.07), lineWidth: 1)
                 }
             }
 
-            if !isUser { Spacer(minLength: 38) }
+            if !isUser {
+                Spacer(minLength: 34)
+            }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
     }
 }
 
