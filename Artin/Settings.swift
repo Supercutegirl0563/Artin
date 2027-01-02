@@ -41,7 +41,7 @@ enum ArtinTheme {
 }
 
 struct Settings: View {
-    @AppStorage(ArtinTheme.appearanceKey) private var isDarkMode = false
+    @Binding var isDarkMode: Bool
     @Environment(\.colorScheme) private var colorScheme
 
     private var page: Color { ArtinTheme.page(colorScheme) }
@@ -125,6 +125,6 @@ struct Settings: View {
 
 #Preview {
     NavigationStack {
-        Settings()
+        Settings(isDarkMode: .constant(false))
     }
 }

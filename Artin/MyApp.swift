@@ -1,12 +1,15 @@
 import SwiftUI
 
 @main struct MyApp: App {
-    @AppStorage(ArtinTheme.appearanceKey) private var isDarkMode = false
+    @State private var isDarkMode = UserDefaults.standard.bool(forKey: ArtinTheme.appearanceKey)
 
     var body: some Scene {
         WindowGroup {
-            HomePage()
+            HomePage(isDarkMode: $isDarkMode)
                 .preferredColorScheme(isDarkMode ? .dark : .light)
+                .onChange(of: isDarkMode) { _, newValue in
+                    UserDefaults.standard.set(newValue, forKey: ArtinTheme.appearanceKey)
+                }
         }
     }
 }

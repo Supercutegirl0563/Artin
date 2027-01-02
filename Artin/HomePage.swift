@@ -2,7 +2,7 @@ import SwiftUI
 import HandDrawnFont
 
 struct HomePage: View {
-    @AppStorage(ArtinTheme.appearanceKey) private var isDarkMode = false
+    @Binding var isDarkMode: Bool
     @Environment(\.colorScheme) private var colorScheme
 
 
@@ -58,7 +58,7 @@ struct HomePage: View {
             .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
 
             NavigationLink {
-                Settings()
+                Settings(isDarkMode: $isDarkMode)
             } label: {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 21, weight: .medium))
@@ -318,5 +318,5 @@ private struct ActivityCard: View {
 }
 
 #Preview {
-    HomePage()
+    HomePage(isDarkMode: .constant(false))
 }
